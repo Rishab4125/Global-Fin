@@ -13,7 +13,7 @@ import { ASSET_RULES } from "@/domain/taxRules";
 import { requireUser } from "@/features/auth/session";
 import { GainByYearChart } from "@/features/dashboard/Charts";
 import { MIX_COLORS, MixDonut } from "@/features/dashboard/MixDonut";
-import { buildHoldingRows } from "@/features/holdings/list";
+import { buildHoldingRows, summarise } from "@/features/holdings/list";
 import { computeMix, MIX_VIEWS, rowsFor, upcomingMaturities, type MixView } from "@/features/dashboard/mix";
 import { PeriodFilter } from "@/features/dashboard/PeriodFilter";
 import { loadPortfolio } from "@/features/portfolio/data";
@@ -76,13 +76,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const valuations = await loadValuations(user.id, pf.assets);
   const listAssets = new Map(pf.assets.map((a) => [a.id, { id: a.id, type: a.type, name: a.name, tags: a.tags }]));
   const held = buildHoldingRows(pf.lots, pf.sold, listAssets, unitsNow(pf.actions, today), { category: filters.ty, platform: filters.pf }, { valuations, today }).rows;
-  const valuedRows = held.filter((r) => r.value !== null);
-  const worth = valuedRows.reduce((sum, r) => sum + (r.value ?? 0), 0);
-  const worthCost = valuedRows.reduce((sum, r) => sum + r.cost, 0);
-  const unrealised = worth - worthCost;
-  const dayChange = valuedRows.reduce((sum, r) => sum + (r.dayChange ?? 0), 0);
-  const unvaluedCount = held.length - valuedRows.length;
-  const priceDate = valuedRows.reduce<string | null>((d, r) => (r.valueAsOf && (!d || r.valueAsOf > d) ? r.valueAsOf : d), null);
+  // Value, invested and profit all come from the same valued holdings, so profit is exactly value minus invested.
+  const sm = summarise(held);
   // XIRR is shown for the whole portfolio or one category; a platform filter splits a holding in a way cash flows cannot follow.
   const xirrAssets = pf.assets.filter((a) => passes(filters.ty, ASSET_RULES[a.type].category));
   const xirrValues = new Map(
@@ -228,16 +223,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </section>
 
             <div className="min-w-0 space-y-4 lg:col-span-2">
-              {valuedRows.length > 0 && (
+              {sm.valuedCount > 0 && (
                 <section aria-label="Current value">
                   <div className="grid grid-cols-3 gap-2 sm:gap-4">
                     <div className="min-w-0 rounded-xl border border-primary/40 bg-primary-soft p-3 sm:p-4">
                       <p className="t-label truncate">Value</p>
                       <p className="mt-1.5 whitespace-nowrap text-base leading-[1.2] font-semibold sm:text-lg xl:text-xl">
-                        <ResponsiveAmount whole={formatINRWhole(worth)} compact={formatINRCompact(worth)} />
+                        <ResponsiveAmount whole={formatINRWhole(sm.value)} compact={formatINRCompact(sm.value)} />
                       </p>
-                      <p className={`t-caption num mt-1.5 ${gainClass(dayChange)}`}>
-                        <Amount>{formatINRWhole(dayChange, { sign: true })}</Amount> today
+                      <p className="t-caption num mt-1.5">
+                        Invested <Amount>{formatINRCompact(sm.invested)}</Amount>
                       </p>
                     </div>
                     <div className="min-w-0 rounded-xl border border-line bg-surface p-3 sm:p-4">
@@ -245,11 +240,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                         <span className="min-[420px]:hidden">Profit</span>
                         <span className="hidden min-[420px]:inline">Profit or loss</span>
                       </p>
-                      <p className={`mt-1.5 whitespace-nowrap text-base leading-[1.2] font-semibold sm:text-lg xl:text-xl ${gainClass(unrealised)}`}>
-                        <ResponsiveAmount whole={formatINRWhole(unrealised, { sign: true })} compact={formatINRCompact(unrealised, { sign: true })} />
+                      <p className={`mt-1.5 whitespace-nowrap text-base leading-[1.2] font-semibold sm:text-lg xl:text-xl ${gainClass(sm.returns)}`}>
+                        <ResponsiveAmount whole={formatINRWhole(sm.returns, { sign: true })} compact={formatINRCompact(sm.returns, { sign: true })} />
                       </p>
-                      <p className={`t-caption num mt-1.5 ${gainClass(unrealised)}`}>
-                        {worthCost > 0 ? formatPercent((unrealised / worthCost) * 100, { sign: true }) : ""}
+                      <p className={`t-caption num mt-1.5 ${gainClass(sm.returns)}`}>
+                        {sm.returnsPct !== null ? formatPercent(sm.returnsPct, { sign: true }) : ""}
                       </p>
                     </div>
                     <div className="min-w-0 rounded-xl border border-line bg-surface p-3 sm:p-4">
@@ -261,8 +256,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     </div>
                   </div>
                   <p className="t-caption mt-2">
-                    {priceDate ? `Prices as of ${formatDate(priceDate)}.` : ""}
-                    {unvaluedCount > 0 && ` ${unvaluedCount} ${unvaluedCount === 1 ? "holding is" : "holdings are"} not valued yet.`}
+                    <span className={`num ${gainClass(sm.dayChange)}`}>
+                      <Amount>{formatINRWhole(sm.dayChange, { sign: true })}</Amount>
+                      {sm.dayPct !== null && ` (${formatPercent(sm.dayPct, { sign: true })})`} today
+                    </span>
+                    {sm.asOf && ` · Prices as of ${formatDate(sm.asOf)}`}
+                    {sm.unvaluedCount > 0 && (
+                      <>
+                        {" "}
+                        · {sm.unvaluedCount} {sm.unvaluedCount === 1 ? "holding" : "holdings"} left out (<Amount>{formatINRCompact(sm.unvaluedCost)}</Amount> invested, not valued yet)
+                      </>
+                    )}
                   </p>
                 </section>
               )}

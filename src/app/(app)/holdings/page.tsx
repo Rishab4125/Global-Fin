@@ -23,6 +23,7 @@ import {
   searchRows,
   SORT_KEYS,
   sortHoldingRows,
+  summarise,
   type GroupBy,
 } from "@/features/holdings/list";
 import { loadPortfolio } from "@/features/portfolio/data";
@@ -97,12 +98,8 @@ export default async function HoldingsPage({ searchParams }: { searchParams: Pro
   );
   const rows = sortHoldingRows(searchRows(built, q), sort.key, sort.dir);
   const shownCost = rows.reduce((s, r) => s + r.cost, 0);
-  const valued = rows.filter((r) => r.value !== null);
-  const shownValue = valued.reduce((s, r) => s + (r.value ?? 0), 0);
-  const valuedCost = valued.reduce((s, r) => s + r.cost, 0);
-  const shownPl = shownValue - valuedCost;
-  const unvalued = rows.length - valued.length;
-  const latest = valued.reduce<string | null>((d, r) => (r.valueAsOf && (!d || r.valueAsOf > d) ? r.valueAsOf : d), null);
+  // Value, invested and returns all come from the same valued holdings, so returns is exactly value minus invested.
+  const sm = summarise(rows);
   const groups = groupHoldingRows(rows, groupBy);
   // XIRR is for the whole holding, whatever platform filter is on, so it is the same number in every view.
   const heldQty = new Map(pf.holdings.map((h) => [h.id, h.qty]));
@@ -162,6 +159,7 @@ export default async function HoldingsPage({ searchParams }: { searchParams: Pro
         description={hasAny ? "What you hold, where, and what it cost." : "Record what you own."}
         actions={
           <>
+            {hasAny && <RefreshPricesButton />}
             <Link href="/holdings/import" aria-label="Import trades" title="Import trades" className="btn-ghost shrink-0 max-sm:!w-10 max-sm:!min-w-10 max-sm:!px-0">
               <Upload size={16} />
               <span className="hidden sm:inline">Import trades</span>
@@ -211,43 +209,71 @@ export default async function HoldingsPage({ searchParams }: { searchParams: Pro
         )}
       </AddInvestment>
 
-      {hasAny && (
-        <div className="mb-4 flex flex-wrap items-end gap-x-8 gap-y-3">
-          <div>
-            <p className="t-label">{priced ? "Current value" : "Total invested · by cost"}</p>
-            <p className="t-kpi mt-1">
-              <Amount>{formatINRWhole(priced && valued.length ? shownValue : shownCost)}</Amount>
-            </p>
-          </div>
-          {priced && valued.length > 0 && (
-            <>
-              <div>
-                <p className="t-label">Invested</p>
-                <p className="t-kpi mt-1">
-                  <Amount>{formatINRWhole(shownCost)}</Amount>
+      {hasAny &&
+        (sm.valuedCount > 0 ? (
+          <section className="card mb-4" aria-label="Portfolio summary">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="t-label">Current value</p>
+                <p className="t-hero mt-1">
+                  <Amount>{formatINRWhole(sm.value)}</Amount>
                 </p>
               </div>
-              <div>
-                <p className="t-label">Profit or loss</p>
-                <p className={`t-kpi mt-1 ${gainClass(shownPl)}`}>
-                  <Amount>{formatINRWhole(shownPl, { sign: true })}</Amount>
-                  {valuedCost > 0 && <span className="t-caption num"> {formatPercent((shownPl / valuedCost) * 100, { sign: true })}</span>}
-                </p>
+              <HideAmountsButton />
+            </div>
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-line pt-4 sm:grid-cols-3">
+              <div className="min-w-0">
+                <dt className="t-caption">Invested value</dt>
+                <dd className="t-value num mt-0.5">
+                  <Amount>{formatINRWhole(sm.invested)}</Amount>
+                </dd>
               </div>
-            </>
-          )}
-          <div>
-            <p className="t-label">Holdings</p>
-            <p className="t-kpi num mt-1">
-              {rows.length}
-              {rows.length !== pf.holdings.length && <span className="t-caption"> of {pf.holdings.length}</span>}
+              <div className="min-w-0">
+                <dt className="t-caption">Total returns</dt>
+                <dd className={`t-value num mt-0.5 ${gainClass(sm.returns)}`}>
+                  <Amount>{formatINRWhole(sm.returns, { sign: true })}</Amount>
+                  {sm.returnsPct !== null && <span className="t-caption num"> ({formatPercent(sm.returnsPct, { sign: true })})</span>}
+                </dd>
+              </div>
+              <div className="col-span-2 min-w-0 sm:col-span-1">
+                <dt className="t-caption">1D returns</dt>
+                <dd className={`t-value num mt-0.5 ${gainClass(sm.dayChange)}`}>
+                  <Amount>{formatINRWhole(sm.dayChange, { sign: true })}</Amount>
+                  {sm.dayPct !== null && <span className="t-caption num"> ({formatPercent(sm.dayPct, { sign: true })})</span>}
+                </dd>
+              </div>
+            </dl>
+            <p className="t-caption mt-4 border-t border-line pt-3">
+              {sm.valuedCount} of {rows.length} {rows.length === 1 ? "holding" : "holdings"} valued
+              {sm.unvaluedCount > 0 && (
+                <>
+                  {" "}
+                  · {sm.unvaluedCount} left out (<Amount>{formatINRWhole(sm.unvaluedCost)}</Amount> invested, no price or value yet)
+                </>
+              )}
+              {sm.asOf && <> · Prices as of {formatDate(sm.asOf)}</>}
             </p>
+          </section>
+        ) : (
+          <div className="mb-4 flex flex-wrap items-end gap-x-8 gap-y-3">
+            <div>
+              <p className="t-label">Total invested · by cost</p>
+              <p className="t-kpi mt-1">
+                <Amount>{formatINRWhole(shownCost)}</Amount>
+              </p>
+            </div>
+            <div>
+              <p className="t-label">Holdings</p>
+              <p className="t-kpi num mt-1">
+                {rows.length}
+                {rows.length !== pf.holdings.length && <span className="t-caption"> of {pf.holdings.length}</span>}
+              </p>
+            </div>
+            <div className="ml-auto">
+              <HideAmountsButton />
+            </div>
           </div>
-          <div className="ml-auto">
-            <HideAmountsButton />
-          </div>
-        </div>
-      )}
+        ))}
 
       <SectionCard flush>
         {!hasAny ? (
@@ -258,14 +284,10 @@ export default async function HoldingsPage({ searchParams }: { searchParams: Pro
           <HoldingsGrid groups={data} table={table} />
         )}
       </SectionCard>
-      {hasAny && (
-        <div className="t-caption mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>
-            {latest ? `Prices as of ${formatDate(latest)}.` : "No prices yet."}{" "}
-            {unvalued > 0 && `${unvalued} ${unvalued === 1 ? "holding has" : "holdings have"} no price or value: open it to add a value.`}
-          </span>
-          <RefreshPricesButton />
-        </div>
+      {hasAny && sm.valuedCount === 0 && (
+        <p className="t-caption mt-3">
+          No prices yet. Use Refresh prices at the top to load them, or open a holding to enter what it is worth.
+        </p>
       )}
     </div>
   );

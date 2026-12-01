@@ -1,33 +1,55 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
-import { useState, useTransition } from "react";
+import { Check, RefreshCw, TrendingUp } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
 import { refreshPricesAction } from "./actions";
 
-/** Pulls the latest end-of-day prices now. The daily job does this on its own; this is for a first run or a catch-up. */
+/**
+ * Header button that pulls the latest end-of-day prices now (the daily job does it on its own). Styled like the
+ * other header buttons: icon only on a phone. A failure shows in a small note under the button, not beside it.
+ */
 export function RefreshPricesButton() {
   const [pending, start] = useTransition();
-  const [msg, setMsg] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!done) return;
+    const id = setTimeout(() => setDone(false), 3000);
+    return () => clearTimeout(id);
+  }, [done]);
+
+  const label = pending ? "Updating…" : done ? "Prices updated" : "Refresh prices";
 
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="relative inline-flex">
       <button
         type="button"
         disabled={pending}
+        aria-label="Refresh prices"
+        title="Refresh prices"
         onClick={() =>
           start(async () => {
+            setError(null);
             const r = await refreshPricesAction();
-            setMsg(r.error ?? "Prices updated.");
+            if (r.error) setError(r.error);
+            else setDone(true);
           })
         }
-        className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-primary outline-none hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
+        className="btn-ghost shrink-0 max-sm:!w-10 max-sm:!min-w-10 max-sm:!px-0"
       >
-        <RefreshCw size={14} className={pending ? "animate-spin" : ""} />
-        {pending ? "Updating…" : "Refresh prices"}
+        {pending ? <RefreshCw size={16} className="animate-spin" /> : done ? <Check size={16} /> : <TrendingUp size={16} />}
+        <span className="hidden sm:inline">{label}</span>
       </button>
-      {msg && (
-        <span role="status" className="t-caption">
-          {msg}
+      {error && (
+        <span
+          role="alert"
+          className="t-caption absolute top-full right-0 z-30 mt-1.5 w-64 rounded-lg border border-line bg-surface p-3 text-loss shadow-lg"
+        >
+          {error}{" "}
+          <button type="button" onClick={() => setError(null)} className="font-medium text-primary underline">
+            Dismiss
+          </button>
         </span>
       )}
     </span>

@@ -5,6 +5,7 @@ import {
   groupHoldingRows,
   searchRows,
   sortHoldingRows,
+  summarise,
   type ListAsset,
   type ListLot,
 } from "./list";
@@ -269,5 +270,50 @@ describe("holding values", () => {
     const sorted = sortHoldingRows(build(), "value", "desc").map((r) => r.id);
     expect(sorted.slice(-2).sort()).toEqual(["coin", "gold"]);
     expect(sorted[0]).toBe("fd");
+  });
+});
+
+describe("summarise", () => {
+  const valuations = new Map<string, import("../prices/valuation").Valuation>([
+    ["rel", { kind: "price", price: 2500, prevPrice: 2450, asOf: "2026-11-30", source: "nse" }],
+    ["hdfc", { kind: "price", price: 1700, prevPrice: 1710, asOf: "2026-11-27", source: "nse" }],
+    ["fd", { kind: "manual", value: 540000, asOf: "2026-10-01" }],
+  ]);
+  const rowsOf = (filters = {}) => buildHoldingRows(lots, none, assets, none, filters, { valuations, today: "2026-12-02" }).rows;
+
+  it("gives returns as exactly value minus invested, over the valued holdings only", () => {
+    const rows = rowsOf();
+    const s = summarise(rows);
+    const gold = rows.find((r) => r.id === "gold")!; // no price: not valued
+    expect(s.valuedCount).toBe(3);
+    expect(s.unvaluedCount).toBe(2); // gold ETF and the coin
+    expect(s.returns).toBe(s.value - s.invested);
+    // Invested must leave out the unvalued holdings' cost.
+    expect(s.invested).toBe(rows.filter((r) => r.value !== null).reduce((x, r) => x + r.cost, 0));
+    expect(s.unvaluedCost).toBe(gold.cost + rows.find((r) => r.id === "coin")!.cost);
+    expect(s.asOf).toBe("2026-11-30");
+  });
+
+  it("stays consistent when rows are filtered, such as to stocks only", () => {
+    const stocks = summarise(rowsOf({ category: ["Stocks & ETFs"] }));
+    expect(stocks.valuedCount).toBe(2); // RELIANCE and HDFCBANK; GOLDBEES has no price
+    expect(stocks.unvaluedCount).toBe(1);
+    expect(stocks.returns).toBe(stocks.value - stocks.invested);
+    expect(stocks.value).toBe(250000 + 80 * 1700);
+    expect(stocks.invested).toBe(100 * 2000 + 50 * 1500 + (30 * 1600 + 20));
+  });
+
+  it("works out the day change against yesterday's value", () => {
+    const s = summarise(rowsOf({ category: ["Stocks & ETFs"] }));
+    // RELIANCE +50 x 100 = +5000, HDFCBANK -10 x 80 = -800
+    expect(s.dayChange).toBe(4200);
+    const prev = 100 * 2450 + 80 * 1710;
+    expect(s.dayPct).toBeCloseTo((4200 / prev) * 100, 6);
+  });
+
+  it("is all zeros and null percentages when nothing is valued", () => {
+    const s = summarise(buildHoldingRows(lots, none, assets, none, {}, { today: "2026-12-02" }).rows);
+    expect(s).toMatchObject({ value: 0, invested: 0, returns: 0, returnsPct: null, dayPct: null, valuedCount: 0, asOf: null });
+    expect(s.unvaluedCount).toBe(5); // all five holdings are unvalued without prices
   });
 });

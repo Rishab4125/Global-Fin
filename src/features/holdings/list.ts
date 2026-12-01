@@ -309,3 +309,49 @@ export function filterOptions(assets: ListAsset[]) {
     tags: [...new Set(assets.flatMap((a) => a.tags))].sort((a, b) => a.localeCompare(b)),
   };
 }
+
+export interface HoldingSummary {
+  /** Today's worth of the valued holdings. */
+  value: number;
+  /** What those same holdings cost. Always the cost of exactly the holdings counted in `value`. */
+  invested: number;
+  /** value − invested, so the three always add up. */
+  returns: number;
+  returnsPct: number | null;
+  /** Change since the previous close, over holdings that have one. */
+  dayChange: number;
+  dayPct: number | null;
+  valuedCount: number;
+  /** Holdings with no price or manual value: left out of all the figures above and counted here. */
+  unvaluedCount: number;
+  unvaluedCost: number;
+  /** Latest price or value date among the valued holdings. */
+  asOf: string | null;
+}
+
+/**
+ * Totals for a set of rows (already filtered and searched). Value, invested and returns come from the SAME holdings,
+ * the valued ones, so returns is exactly value minus invested. Unvalued holdings are reported, never mixed in.
+ */
+export function summarise(rows: HoldingRow[]): HoldingSummary {
+  const valued = rows.filter((r) => r.value !== null);
+  const unvalued = rows.filter((r) => r.value === null);
+  const value = round2(valued.reduce((s, r) => s + (r.value ?? 0), 0));
+  const invested = round2(valued.reduce((s, r) => s + r.cost, 0));
+  const withDay = valued.filter((r) => r.dayChange !== null);
+  const dayChange = round2(withDay.reduce((s, r) => s + (r.dayChange ?? 0), 0));
+  const prevValue = withDay.reduce((s, r) => s + (r.value ?? 0) - (r.dayChange ?? 0), 0);
+  const returns = round2(value - invested);
+  return {
+    value,
+    invested,
+    returns,
+    returnsPct: invested > 0 ? (returns / invested) * 100 : null,
+    dayChange,
+    dayPct: prevValue > 0 ? (dayChange / prevValue) * 100 : null,
+    valuedCount: valued.length,
+    unvaluedCount: unvalued.length,
+    unvaluedCost: round2(unvalued.reduce((s, r) => s + r.cost, 0)),
+    asOf: valued.reduce<string | null>((d, r) => (r.valueAsOf && (!d || r.valueAsOf > d) ? r.valueAsOf : d), null),
+  };
+}

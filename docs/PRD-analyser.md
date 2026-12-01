@@ -135,7 +135,9 @@ Terminology used everywhere: **Invested** = sum of lot cost (buys + fees). **Val
 
 **Purpose:** the full list, now with value and tax term on each card.
 
-**Summary strip:** Value · Unrealised · Return %.
+**Summary card (Groww-style):** **Current value** large at the top, with the eye button; under it **Invested value**, **Total returns** (₹ and %) and **1D returns** (₹ and %). Footer: "N of M holdings valued · K left out (₹X invested, no price or value yet) · Prices as of <date>".
+
+**One rule keeps the numbers honest:** Current value, Invested value and Total returns are all computed over the **same valued holdings**, so Total returns is always exactly Current value minus Invested value, whatever filter or search is on. Holdings with no price or manual value are left out of all three and reported in the footer, never mixed into Invested. Home uses the same rule. Before any holding is valued, the page keeps the plain "Total invested" strip. The Refresh prices button sits in the page header next to Import trades and Sync.
 
 **Card content:** name; category and platform; current value and today's % change; badges (term, manual value, stale, Regular plan); Unrealised ₹ and %; average cost → current price; XIRR.
 

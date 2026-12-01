@@ -138,6 +138,12 @@ label.fl{display:block;margin-bottom:6px;font-size:.8125rem;font-weight:500}
 .menuitem{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:0;background:none;border-radius:10px;text-align:left;cursor:pointer}
 .menuitem:hover{background:var(--surface2)}.menuitem .ic{width:36px;height:36px;border-radius:10px;background:var(--soft);color:var(--primary);display:grid;place-items:center;flex:none}
 .toast{position:fixed;z-index:90;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:.8125rem;display:none;max-width:90vw}
+@media(max-width:639px){.rl{display:none}.btn.icon-m{width:40px;padding:0}}
+.sumgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 12px;border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.sumgrid .wide{grid-column:1/-1}
+@media(min-width:640px){.sumgrid{grid-template-columns:repeat(3,1fr)}.sumgrid .wide{grid-column:auto}}
+.sumfoot{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+@keyframes spin{to{transform:rotate(360deg)}}
 .lock{display:flex;gap:10px;align-items:center;padding:12px;border-radius:12px;border:1px dashed var(--line);color:var(--muted)}
 </style>
 </head>
@@ -224,10 +230,18 @@ H.forEach(h=>{
  h.turn=h.ls.filter(l=>l.days>0&&l.days<=30&&l.g>0);
  h.term=!h.thr?'':h.ls.every(l=>l.isLong)?'LTCG':h.ls.some(l=>l.isLong)?'Mixed':'STCG';
 });
+/* Holdings with no price or manual value yet: shown in the list, left out of every total, and counted in the footer. */
+const UNVALUED=[
+ {id:101,name:'Satin Finserv (bond)',cat:'Bonds',plat:'Self / locker',cost:100000},
+ {id:102,name:'Gold item "IDK"',cat:'Metals',plat:'Self / locker',cost:70000}];
 const F={cat:[],plat:[]};
 const vis=()=>H.filter(h=>(!F.cat.length||F.cat.includes(h.cat))&&(!F.plat.length||F.plat.includes(h.plat)));
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const NW=()=>sum(vis(),h=>h.val);
+const visU=()=>UNVALUED.filter(h=>(!F.cat.length||F.cat.includes(h.cat))&&(!F.plat.length||F.plat.includes(h.plat)));
+/* One rule: value, invested and returns are all over the SAME valued holdings, so returns = value - invested. */
+function summ(L,U){const value=Math.round(sum(L,h=>h.val)),invested=Math.round(sum(L,h=>h.cost)),returns=value-invested,day=sum(L,h=>h.dayv),prev=value-day;
+ return{value,invested,returns,rp:invested>0?returns/invested*100:null,day,dp:prev>0?day/prev*100:null,n:L.length,left:U.length,leftCost:sum(U,h=>h.cost)}}
 
 /* realised (mock FY data): k = LTCG | STCG | VDA | Slab */
 const REAL=[
@@ -423,6 +437,7 @@ function home(){
   <div class="kcard"><p class="t-cap">Est. tax</p><div class="t-kpi">${amt(compact(tf.tax),'loss')}</div></div>
   <div class="kcard"><p class="t-cap">Exemption left</p><div class="t-kpi">${amt(compact(EXEMPT-tf.used))}</div></div>
  </div>
+ <p class="t-cap" style="margin:8px 2px 0">Value, invested and profit count the ${L.length} valued holdings.${visU().length?` ${visU().length} left out (${amt(inr(sum(visU(),h=>h.cost)))} invested, not valued yet).`:''} Prices as of 27 Oct 2026.</p>
  <div class="g2" style="margin-top:12px">
   <div>
    <div class="card" style="border-color:color-mix(in srgb,var(--accent) 45%,var(--line))"><div class="row"><div class="row" style="justify-content:flex-start"><span class="rec" style="padding:0;border:0;margin:0"><span class="ric w" style="width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent-strong)">${ico('bulb',18)}</span></span><div><h3 class="t-title">Top insights</h3><p class="t-cap" style="margin:0">${live().length} things worth a look</p></div></div><button class="btn text sm" onclick="go('analyser','Recommendations')">See all</button></div><div class="div"></div>
@@ -450,18 +465,27 @@ function holdings(){
  if(T==='In gain')L=L.filter(h=>h.unr>0);if(T==='In loss')L=L.filter(h=>h.unr<0);
  const sf={val:(a,b)=>b.val-a.val,pl:(a,b)=>b.unr-a.unr,plp:(a,b)=>b.unrp-a.unrp,xirr:(a,b)=>b.xirr-a.xirr,day:(a,b)=>b.day-a.day,name:(a,b)=>a.name.localeCompare(b.name)}[S.hsort];
  L.sort(sf);
- const val=sum(L,h=>h.val),unr=sum(L,h=>h.unr),cost=sum(L,h=>h.cost);
+ const U=visU().filter(h=>S.hterm==='All'&&h.name.toLowerCase().includes(S.hq.toLowerCase()));
+ const sm=summ(L,U);
  const card=h=>`<div class="hcard" onclick="openHolding(${h.id})">
   <div class="row" style="align-items:flex-start"><div style="min-width:0"><div class="t-strong trunc">${h.name}</div><div class="t-cap">${h.cat} · ${h.plat}</div></div><div style="text-align:right"><div class="t-kpi" style="font-size:1rem">${amt(inr(h.val))}</div>${amt(pct(h.day),'t-cap '+cls(h.day))}</div></div>
   <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${termBadge(h)}${h.manual?`<span class="badge ${diffD(h.manual,TODAY)>90?'w':''}">Manual value${diffD(h.manual,TODAY)>90?' · stale':''}</span>`:''}${h.plan==='Regular'?'<span class="badge w">Regular plan</span>':''}</div>
   <div class="hstats"><div><p class="t-cap">Unrealised</p>${amt(sinr(h.unr),'t-strong '+cls(h.unr))}<div class="t-cap ${cls(h.unr)}">${pct(h.unrp)}</div></div><div><p class="t-cap">Avg → now</p><div class="t-strong num" style="font-size:.8125rem">${h.cat==='Fixed Deposits'||h.cat==='Govt schemes'||h.cat==='Real Estate'?'—':amt(h.avg<10?h.avg.toFixed(2):Math.round(h.avg).toLocaleString('en-IN'))+' → '+amt(h.cur<10?h.cur.toFixed(2):h.cur.toLocaleString('en-IN'))}</div></div><div><p class="t-cap">XIRR</p><div class="t-strong ${cls(h.xirr)}">${pct(h.xirr)}</div></div></div></div>`;
  return `
- <div class="ph"><div><h1 class="t-page">Holdings</h1><p class="t-cap">${L.length} of ${vis().length} holdings</p></div><button class="btn ghost sm" onclick="toast('Opens the existing Add holding flow')">${ico('plus',16)}Add</button></div>
- <div class="g3" style="margin-bottom:12px"><div class="kcard"><p class="t-cap">Value</p><div class="t-kpi">${amt(compact(val))}</div></div><div class="kcard"><p class="t-cap">Unrealised</p><div class="t-kpi">${amt(compact(unr),cls(unr))}</div></div><div class="kcard"><p class="t-cap">Return</p><div class="t-kpi ${cls(unr)}">${pct(unr/cost*100)}</div></div></div>
+ <div class="ph"><div><h1 class="t-page">Holdings</h1><p class="t-cap">${L.length+U.length} of ${vis().length+visU().length} holdings</p></div><div class="tools" style="flex-wrap:nowrap"><button class="btn ghost sm icon-m" aria-label="Refresh prices" title="Refresh prices" onclick="refreshPrices(this)">${ico('trend',16)}<span class="rl">Refresh prices</span></button><button class="btn ghost sm icon-m" aria-label="Add" onclick="toast('Opens the existing Add holding flow')">${ico('plus',16)}<span class="rl">Add</span></button></div></div>
+ <div class="card hero" aria-label="Portfolio summary"><p class="t-label">Current value</p><div class="t-hero" style="margin-top:4px">${amt(inr(sm.value))}</div>
+  <div class="sumgrid">
+   <div><p class="t-cap">Invested value</p><div class="t-kpi" style="margin-top:2px">${amt(inr(sm.invested))}</div></div>
+   <div><p class="t-cap">Total returns</p><div class="t-kpi ${cls(sm.returns)}" style="margin-top:2px">${amt(sinr(sm.returns))}${sm.rp!==null?` <span class="t-cap ${cls(sm.returns)}">(${pct(sm.rp)})</span>`:''}</div></div>
+   <div class="wide"><p class="t-cap">1D returns</p><div class="t-kpi ${cls(sm.day)}" style="margin-top:2px">${amt(sinr(sm.day))}${sm.dp!==null?` <span class="t-cap ${cls(sm.day)}">(${pct(sm.dp)})</span>`:''}</div></div>
+  </div>
+  <p class="t-cap sumfoot">${sm.n} of ${sm.n+sm.left} holdings valued${sm.left?` · ${sm.left} left out (${amt(inr(sm.leftCost))} invested, no price or value yet)`:''} · Prices as of 27 Oct 2026</p></div>
  <div class="sticky"><input placeholder="Search holdings" value="${S.hq}" oninput="S.hq=this.value;render(true)" id="hq" style="margin-bottom:8px">
   <div class="tools">${filterBar()}<select class="sm" style="margin-left:auto" onchange="set('hsort',this.value)">${[['val','Value'],['pl','P/L ₹'],['plp','P/L %'],['xirr','XIRR'],['day','Today'],['name','Name']].map(o=>`<option value="${o[0]}" ${S.hsort===o[0]?'selected':''}>Sort: ${o[1]}</option>`).join('')}</select></div>
   <div class="chips" style="margin-top:8px">${['All','Short-term','Long-term','Turning long ≤30d','In gain','In loss'].map(o=>`<button class="chip ${T===o?'on':''}" onclick="set('hterm','${o}')">${o}</button>`).join('')}</div></div>
- <div class="hgrid" style="margin-top:8px">${L.map(card).join('')||'<div class="note">No holdings match these filters.</div>'}</div>`}
+ <div class="hgrid" style="margin-top:8px">${L.map(card).join('')}${U.map(ucard).join('')}${L.length+U.length?'':'<div class="note">No holdings match these filters.</div>'}</div>`}
+const ucard=h=>`<div class="hcard" style="cursor:default"><div class="row" style="align-items:flex-start"><div style="min-width:0"><div class="t-strong trunc">${h.name}</div><div class="t-cap">${h.cat} · ${h.plat}</div></div><div style="text-align:right"><div class="t-kpi" style="font-size:1rem">${amt(inr(h.cost))}</div><div class="t-cap">invested</div></div></div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="badge w">No price or value yet</span></div><div class="row" style="margin-top:10px"><span class="t-cap">Left out of the totals above.</span><button class="btn sm" onclick="openValue()">Add value</button></div></div>`
+function refreshPrices(b){b.disabled=true;const l=b.querySelector('.rl');if(l)l.textContent='Updating…';b.firstElementChild.style.animation='spin 1s linear infinite';setTimeout(()=>{toast('Prices updated. Close of 27 Oct 2026.');render(true)},1100)}
 function termBadge(h){
  if(!h.thr)return h.vda?'<span class="badge">Flat 30%</span>':'<span class="badge">Interest income</span>';
  const t=h.turn[0];
