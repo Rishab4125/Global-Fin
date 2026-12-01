@@ -8,16 +8,21 @@ import { TrioCard } from "@/components/TrioCard";
 import { EmptyState, SectionCard } from "@/components/ui";
 import { todayIso } from "@/domain/dates";
 import { fyOptions, inPeriod, resolvePeriod } from "@/domain/period";
+import { unitsNow } from "@/domain/corporateActions";
 import { ASSET_RULES } from "@/domain/taxRules";
 import { requireUser } from "@/features/auth/session";
 import { GainByYearChart } from "@/features/dashboard/Charts";
 import { MIX_COLORS, MixDonut } from "@/features/dashboard/MixDonut";
+import { buildHoldingRows } from "@/features/holdings/list";
 import { computeMix, MIX_VIEWS, rowsFor, upcomingMaturities, type MixView } from "@/features/dashboard/mix";
 import { PeriodFilter } from "@/features/dashboard/PeriodFilter";
 import { loadPortfolio } from "@/features/portfolio/data";
+import { portfolioXirr } from "@/features/portfolio/returns";
+import { loadValuations } from "@/features/prices/load";
 import { byFinancialYear, totals } from "@/features/reports/summary";
 import { filterQs, passes, readFilters } from "@/lib/filters";
 import { formatDate, formatINRCompact, formatINRWhole, formatPercent, gainClass } from "@/lib/format";
+import { ResponsiveAmount } from "@/components/Amount";
 
 export const metadata = { title: "Dashboard" };
 
@@ -66,6 +71,29 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const view: MixView = MIX_VIEWS.includes(query.mix as MixView) ? (query.mix as MixView) : "Platform";
   const mixRows = rowsFor(mix, view);
   const colorOf = new Map(mixRows.map((r, i) => [r.key, MIX_COLORS[i % MIX_COLORS.length]]));
+
+  // What it is worth today, for the same filters as the mix. Holdings with no price or manual value are counted out.
+  const valuations = await loadValuations(user.id, pf.assets);
+  const listAssets = new Map(pf.assets.map((a) => [a.id, { id: a.id, type: a.type, name: a.name, tags: a.tags }]));
+  const held = buildHoldingRows(pf.lots, pf.sold, listAssets, unitsNow(pf.actions, today), { category: filters.ty, platform: filters.pf }, { valuations, today }).rows;
+  const valuedRows = held.filter((r) => r.value !== null);
+  const worth = valuedRows.reduce((sum, r) => sum + (r.value ?? 0), 0);
+  const worthCost = valuedRows.reduce((sum, r) => sum + r.cost, 0);
+  const unrealised = worth - worthCost;
+  const dayChange = valuedRows.reduce((sum, r) => sum + (r.dayChange ?? 0), 0);
+  const unvaluedCount = held.length - valuedRows.length;
+  const priceDate = valuedRows.reduce<string | null>((d, r) => (r.valueAsOf && (!d || r.valueAsOf > d) ? r.valueAsOf : d), null);
+  // XIRR is shown for the whole portfolio or one category; a platform filter splits a holding in a way cash flows cannot follow.
+  const xirrAssets = pf.assets.filter((a) => passes(filters.ty, ASSET_RULES[a.type].category));
+  const xirrValues = new Map(
+    pf.holdings.flatMap((h) => {
+      const v = valuations.get(h.id);
+      return v ? [[h.id, v.kind === "price" ? h.qty * v.price : v.value] as [string, number]] : [];
+    }),
+  );
+  const xirr = filters.pf.length
+    ? null
+    : portfolioXirr(xirrAssets, pf.lots, pf.saleEvents, pf.actions, xirrValues, new Set(pf.holdings.map((h) => h.id)), today);
 
   const top = mix.byHolding.slice(0, 5).map((h) => ({ ...h, asset: assetMap.get(h.id)! }));
   const upcoming = upcomingMaturities(pf.assets, new Set(mix.holdingIds), today);
@@ -200,6 +228,44 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </section>
 
             <div className="min-w-0 space-y-4 lg:col-span-2">
+              {valuedRows.length > 0 && (
+                <section aria-label="Current value">
+                  <div className="grid grid-cols-3 gap-2 sm:gap-4">
+                    <div className="min-w-0 rounded-xl border border-primary/40 bg-primary-soft p-3 sm:p-4">
+                      <p className="t-label truncate">Value</p>
+                      <p className="mt-1.5 whitespace-nowrap text-base leading-[1.2] font-semibold sm:text-lg xl:text-xl">
+                        <ResponsiveAmount whole={formatINRWhole(worth)} compact={formatINRCompact(worth)} />
+                      </p>
+                      <p className={`t-caption num mt-1.5 ${gainClass(dayChange)}`}>
+                        <Amount>{formatINRWhole(dayChange, { sign: true })}</Amount> today
+                      </p>
+                    </div>
+                    <div className="min-w-0 rounded-xl border border-line bg-surface p-3 sm:p-4">
+                      <p className="t-label truncate">
+                        <span className="min-[420px]:hidden">Profit</span>
+                        <span className="hidden min-[420px]:inline">Profit or loss</span>
+                      </p>
+                      <p className={`mt-1.5 whitespace-nowrap text-base leading-[1.2] font-semibold sm:text-lg xl:text-xl ${gainClass(unrealised)}`}>
+                        <ResponsiveAmount whole={formatINRWhole(unrealised, { sign: true })} compact={formatINRCompact(unrealised, { sign: true })} />
+                      </p>
+                      <p className={`t-caption num mt-1.5 ${gainClass(unrealised)}`}>
+                        {worthCost > 0 ? formatPercent((unrealised / worthCost) * 100, { sign: true }) : ""}
+                      </p>
+                    </div>
+                    <div className="min-w-0 rounded-xl border border-line bg-surface p-3 sm:p-4">
+                      <p className="t-label truncate">XIRR</p>
+                      <p className={`num mt-1.5 text-base leading-[1.2] font-semibold sm:text-lg xl:text-xl ${xirr === null ? "text-muted" : gainClass(xirr)}`}>
+                        {xirr === null ? "–" : formatPercent(xirr, { sign: true })}
+                      </p>
+                      <p className="t-caption mt-1.5">a year, excl. property</p>
+                    </div>
+                  </div>
+                  <p className="t-caption mt-2">
+                    {priceDate ? `Prices as of ${formatDate(priceDate)}.` : ""}
+                    {unvaluedCount > 0 && ` ${unvaluedCount} ${unvaluedCount === 1 ? "holding is" : "holdings are"} not valued yet.`}
+                  </p>
+                </section>
+              )}
               <div className="grid grid-cols-3 gap-2 sm:gap-4">
                 <TrioCard
                   short="Gain"

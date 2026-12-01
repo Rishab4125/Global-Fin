@@ -184,3 +184,41 @@ export const userSettings = pgTable("user_settings", {
   userId: text("user_id").primaryKey(),
   slabRate: numeric("slab_rate", { precision: 5, scale: 4 }).notNull().default("0.3"),
 });
+
+/**
+ * Latest end-of-day price or NAV for a security, plus the one before it (for day change). Only securities someone
+ * holds are stored. `key` is `isin:INE...` or `nse:SYMBOL`.
+ */
+export const prices = pgTable("prices", {
+  key: text("key").primaryKey(),
+  price: precise("price").notNull(),
+  prevPrice: precise("prev_price"),
+  asOf: date("as_of", { mode: "string" }).notNull(),
+  prevAsOf: date("prev_as_of", { mode: "string" }),
+  /** amfi or nse */
+  source: text("source").notNull(),
+  name: text("name").notNull().default(""),
+  /** AMFI category for funds, e.g. "Equity Scheme - Flexi Cap Fund". */
+  category: text("category"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+/** Dated values the user enters for holdings with no market price (FD, gold coin, property, PPF). History is kept. */
+export const manualValues = pgTable(
+  "manual_values",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull(),
+    assetId: uuid("asset_id")
+      .notNull()
+      .references(() => assets.id, { onDelete: "cascade" }),
+    value: money("value").notNull(),
+    asOf: date("as_of", { mode: "string" }).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    index("manual_values_user_idx").on(t.userId),
+    index("manual_values_asset_idx").on(t.assetId),
+    uniqueIndex("manual_values_asset_day_uq").on(t.assetId, t.asOf),
+  ],
+);

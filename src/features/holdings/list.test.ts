@@ -196,3 +196,78 @@ describe("groupHoldingRows", () => {
     expect(stocks.rows.map((r) => r.name)).toEqual(["GOLDBEES", "HDFCBANK", "RELIANCE"]);
   });
 });
+
+describe("holding values", () => {
+  const valuations = new Map<string, import("../prices/valuation").Valuation>([
+    ["rel", { kind: "price", price: 2500, prevPrice: 2450, asOf: "2026-11-30", source: "nse" }],
+    ["hdfc", { kind: "price", price: 1700, prevPrice: 1710, asOf: "2026-11-30", source: "nse" }],
+    ["fd", { kind: "manual", value: 540000, asOf: "2026-10-01" }],
+  ]);
+  const build = (filters = {}) =>
+    buildHoldingRows(lots, none, assets, none, filters, { valuations, today: "2026-12-02" }).rows;
+  const row = (rows: ReturnType<typeof build>, id: string) => rows.find((r) => r.id === id)!;
+
+  it("values units at the latest price and works out profit, return and day change", () => {
+    const rel = row(build(), "rel");
+    expect(rel.value).toBe(250000);
+    expect(rel.unrealised).toBe(50000);
+    expect(rel.returnPct).toBeCloseTo(25, 6);
+    expect(rel.dayChange).toBe(5000);
+    expect(rel.dayPct).toBeCloseTo((2500 / 2450 - 1) * 100, 6);
+    expect(rel.valueSource).toBe("nse");
+    expect(rel.valueAsOf).toBe("2026-11-30");
+  });
+
+  it("uses a manual value for the whole holding and has no day change for it", () => {
+    const fd = row(build(), "fd");
+    expect(fd.value).toBe(540000);
+    expect(fd.unrealised).toBe(40000);
+    expect(fd.valueSource).toBe("manual");
+    expect(fd.dayChange).toBeNull();
+  });
+
+  it("leaves a holding with no price or manual value unvalued", () => {
+    const gold = row(build(), "gold");
+    expect(gold.value).toBeNull();
+    expect(gold.unrealised).toBeNull();
+    expect(gold.returnPct).toBeNull();
+  });
+
+  it("gives a platform-filtered row only its share of the value", () => {
+    const hdfc = row(build({ platform: ["Groww"] }), "hdfc");
+    expect(hdfc.qty).toBe(30);
+    expect(hdfc.value).toBe(51000);
+    expect(hdfc.unrealised).toBe(51000 - (30 * 1600 + 20));
+  });
+
+  it("shares a manual value by units when filtered to one platform", () => {
+    const a = new Map([["x", asset("x", "gold_physical", "Coin")]]);
+    const two = [lot("a", "x", 10, 6000, "Self / locker", "2024-01-01"), lot("b", "x", 10, 6000, "Bank locker", "2024-01-01")];
+    const rows = buildHoldingRows(two, none, a, none, { platform: ["Bank locker"] }, { valuations: new Map([["x", { kind: "manual", value: 100000, asOf: "2026-10-01" }]]), today: "2026-12-02" }).rows;
+    expect(rows[0].value).toBe(50000);
+  });
+
+  it("summarises the tax term and the days until the next long-term date", () => {
+    const termLots = [lot("a", "rel", 10, 2000, "Zerodha", "2023-01-01"), lot("b", "rel", 10, 2000, "Zerodha", "2025-12-10")];
+    const r = buildHoldingRows(termLots, none, assets, none, {}, { valuations, today: "2026-12-02" }).rows[0];
+    expect(r.term).toBe("mixed");
+    expect(r.nextLongDays).toBe(9); // long-term from 2026-12-11
+    const long = buildHoldingRows([termLots[0]], none, assets, none, {}, { valuations, today: "2026-12-02" }).rows[0];
+    expect(long.term).toBe("long");
+    expect(long.nextLongDays).toBeNull();
+  });
+
+  it("ignores a short lot that is under water when looking for the next long-term date", () => {
+    const under = new Map([["rel", { kind: "price" as const, price: 1000, prevPrice: null, asOf: "2026-11-30", source: "nse" as const }]]);
+    const r = buildHoldingRows([lot("a", "rel", 10, 2000, "Zerodha", "2025-12-10")], none, assets, none, {}, { valuations: under, today: "2026-12-02" }).rows[0];
+    expect(r.term).toBe("short");
+    expect(r.nextLongDays).toBeNull();
+  });
+
+  it("has no term for FDs and sorts unvalued holdings last by value", () => {
+    expect(row(build(), "fd").term).toBe("none");
+    const sorted = sortHoldingRows(build(), "value", "desc").map((r) => r.id);
+    expect(sorted.slice(-2).sort()).toEqual(["coin", "gold"]);
+    expect(sorted[0]).toBe("fd");
+  });
+});

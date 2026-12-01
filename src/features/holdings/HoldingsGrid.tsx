@@ -16,6 +16,16 @@ export interface HoldingCardData {
   /** Share of the whole portfolio. */
   share: string;
   tags: string[];
+  /** Null when there is no price or manual value yet. */
+  value: string | null;
+  unrealised: string | null;
+  returnPct: string | null;
+  gainTone: string;
+  dayPct: string | null;
+  dayTone: string;
+  xirr: string | null;
+  xirrTone: string;
+  badges: { label: string; tone: "gain" | "warn" | "loss" | "muted" }[];
 }
 
 export interface HoldingGroupData {
@@ -27,6 +37,7 @@ export interface HoldingGroupData {
 }
 
 const PLATFORM_BADGE: Record<string, string> = { Zerodha: "badge-gain", Groww: "badge-warn" };
+const TONE_BADGE = { gain: "badge-gain", warn: "badge-warn", loss: "badge-loss", muted: "badge-muted" } as const;
 
 /**
  * Holdings as cards, or on a desktop as a table. A whole card opens the holding; Record sale is the one shortcut.
@@ -35,6 +46,7 @@ const PLATFORM_BADGE: Record<string, string> = { Zerodha: "badge-gain", Groww: "
 export function HoldingsGrid({ groups, table }: { groups: HoldingGroupData[]; table: boolean }) {
   const ids = [...new Set(groups.flatMap((g) => g.rows.map((r) => r.id)))];
   const bulk = useBulkDelete(ids);
+  const valued = groups.some((g) => g.rows.some((r) => r.value !== null));
   const { editing, selected, toggle } = bulk;
 
   return (
@@ -92,17 +104,53 @@ export function HoldingsGrid({ groups, table }: { groups: HoldingGroupData[]; ta
                     </div>
                     <div className="shrink-0 text-right">
                       <div className="t-value num">
-                        <Amount>{h.cost}</Amount>
+                        <Amount>{h.value ?? h.cost}</Amount>
                       </div>
-                      <div className="t-caption">invested</div>
+                      {h.value !== null && h.dayPct ? (
+                        <div className={`t-caption num ${h.dayTone}`}>{h.dayPct} today</div>
+                      ) : (
+                        <div className="t-caption">{h.value !== null ? "current value" : "invested"}</div>
+                      )}
                     </div>
                   </div>
 
-                  <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3">
-                    <Stat label="Quantity" value={h.qty} />
-                    <Stat label="Avg cost" value={h.avgCost} hide />
-                    <Stat label="% of portfolio" value={h.share} />
-                  </dl>
+                  {h.badges.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {h.badges.map((b) => (
+                        <span key={b.label} className={TONE_BADGE[b.tone]}>
+                          {b.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {h.value !== null ? (
+                    <>
+                      <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3">
+                        <div className="min-w-0">
+                          <dt className="t-caption">Profit or loss</dt>
+                          <dd className={`t-body-strong num mt-0.5 truncate ${h.gainTone}`}>
+                            <Amount>{h.unrealised}</Amount>
+                          </dd>
+                          <dd className={`t-caption num ${h.gainTone}`}>{h.returnPct}</dd>
+                        </div>
+                        <Stat label="Invested" value={h.cost} hide />
+                        <div className="min-w-0">
+                          <dt className="t-caption">XIRR</dt>
+                          <dd className={`t-body-strong num mt-0.5 ${h.xirrTone}`}>{h.xirr ?? "–"}</dd>
+                        </div>
+                      </dl>
+                      <p className="t-caption num mt-2 truncate">
+                        {h.qty} units · avg <Amount>{h.avgCost}</Amount> · {h.share} of portfolio
+                      </p>
+                    </>
+                  ) : (
+                    <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3">
+                      <Stat label="Quantity" value={h.qty} />
+                      <Stat label="Avg cost" value={h.avgCost} hide />
+                      <Stat label="% of portfolio" value={h.share} />
+                    </dl>
+                  )}
 
                   {!editing && (
                     <div className="mt-3 flex items-center justify-between gap-2">
@@ -129,6 +177,9 @@ export function HoldingsGrid({ groups, table }: { groups: HoldingGroupData[]; ta
                     <th className="th text-right">Qty</th>
                     <th className="th text-right">Avg cost</th>
                     <th className="th text-right">Invested</th>
+                    {valued && <th className="th text-right">Value</th>}
+                    {valued && <th className="th text-right">Profit or loss</th>}
+                    {valued && <th className="th text-right">XIRR</th>}
                     <th className="th text-right">Share</th>
                     <th className="th" />
                   </tr>
@@ -165,6 +216,23 @@ export function HoldingsGrid({ groups, table }: { groups: HoldingGroupData[]; ta
                         <td className="td num text-right font-medium">
                           <Amount>{h.cost}</Amount>
                         </td>
+                        {valued && (
+                          <td className="td num text-right">
+                            {h.value !== null ? <Amount>{h.value}</Amount> : "–"}
+                          </td>
+                        )}
+                        {valued && (
+                          <td className={`td num text-right ${h.gainTone}`}>
+                            {h.unrealised !== null ? (
+                              <>
+                                <Amount>{h.unrealised}</Amount> <span className="t-caption">{h.returnPct}</span>
+                              </>
+                            ) : (
+                              "–"
+                            )}
+                          </td>
+                        )}
+                        {valued && <td className={`td num text-right ${h.xirrTone}`}>{h.xirr ?? "–"}</td>}
                         <td className="td num text-right">{h.share}</td>
                         <td className="td text-right">
                           {!editing && (

@@ -13,6 +13,7 @@ import { todayIso } from "@/domain/dates";
 import { ASSET_RULES } from "@/domain/taxRules";
 import { requireUser } from "@/features/auth/session";
 import { AddInvestment } from "@/features/holdings/AddInvestment";
+import { freshnessBadge, termBadge } from "@/features/holdings/badges";
 import { HoldingsGrid, type HoldingGroupData } from "@/features/holdings/HoldingsGrid";
 import {
   buildHoldingRows,
@@ -25,10 +26,20 @@ import {
   type GroupBy,
 } from "@/features/holdings/list";
 import { loadPortfolio } from "@/features/portfolio/data";
+import { assetFlows, assetXirr } from "@/features/portfolio/returns";
+import { loadValuations } from "@/features/prices/load";
+import { RefreshPricesButton } from "@/features/prices/RefreshPricesButton";
 import { filterQs, joinQs, readFilters } from "@/lib/filters";
-import { formatINRWhole, formatPercent, formatPrice, formatQty } from "@/lib/format";
+import { formatDate, formatINRWhole, formatPercent, formatPrice, formatQty, gainClass } from "@/lib/format";
 import { parseSort } from "@/lib/sort";
 
+const VALUE_SORT_OPTIONS = [
+  { value: "value:desc", label: "Value: high to low" },
+  { value: "pl:desc", label: "Profit: high to low" },
+  { value: "pl:asc", label: "Profit: low to high" },
+  { value: "plp:desc", label: "Return %: high to low" },
+  { value: "day:desc", label: "Today's change" },
+];
 const SORT_OPTIONS = [
   { value: "invested:desc", label: "Invested: high to low" },
   { value: "invested:asc", label: "Invested: low to high" },
@@ -58,9 +69,11 @@ export default async function HoldingsPage({ searchParams }: { searchParams: Pro
   const user = await requireUser();
   const pf = await loadPortfolio(user.id);
   const today = todayIso();
+  const valuations = await loadValuations(user.id, pf.assets);
+  const priced = valuations.size > 0;
 
   const q = (query.q ?? "").trim();
-  const sort = parseSort(query, SORT_KEYS, { key: "invested", dir: "desc" });
+  const sort = parseSort(query, SORT_KEYS, { key: priced ? "value" : "invested", dir: "desc" });
   const groupBy: GroupBy = GROUP_OPTIONS.some((o) => o.value === query.group) ? (query.group as GroupBy) : "none";
   const table = query.view === "table";
 
@@ -80,10 +93,25 @@ export default async function HoldingsPage({ searchParams }: { searchParams: Pro
     new Map(listAssets.map((a) => [a.id, a])),
     unitsNow(pf.actions, today),
     { platform: filters.pf, category: filters.ty, exposure: filters.ex, tag: filters.tag },
+    { valuations, today },
   );
   const rows = sortHoldingRows(searchRows(built, q), sort.key, sort.dir);
   const shownCost = rows.reduce((s, r) => s + r.cost, 0);
+  const valued = rows.filter((r) => r.value !== null);
+  const shownValue = valued.reduce((s, r) => s + (r.value ?? 0), 0);
+  const valuedCost = valued.reduce((s, r) => s + r.cost, 0);
+  const shownPl = shownValue - valuedCost;
+  const unvalued = rows.length - valued.length;
+  const latest = valued.reduce<string | null>((d, r) => (r.valueAsOf && (!d || r.valueAsOf > d) ? r.valueAsOf : d), null);
   const groups = groupHoldingRows(rows, groupBy);
+  // XIRR is for the whole holding, whatever platform filter is on, so it is the same number in every view.
+  const heldQty = new Map(pf.holdings.map((h) => [h.id, h.qty]));
+  const xirrFor = (id: string) => {
+    const v = valuations.get(id);
+    if (!v) return null;
+    const value = v.kind === "price" ? (heldQty.get(id) ?? 0) * v.price : v.value;
+    return assetXirr(assetFlows(id, pf.lots, pf.saleEvents, pf.actions, value, today));
+  };
   const share = (cost: number) => (portfolioTotal > 0 ? formatPercent((cost / portfolioTotal) * 100) : "–");
 
   const data: HoldingGroupData[] = groups.map((g) => ({
@@ -91,6 +119,15 @@ export default async function HoldingsPage({ searchParams }: { searchParams: Pro
     subtotal: formatINRWhole(g.cost),
     share: share(g.cost),
     rows: g.rows.map((h) => ({
+      value: h.value === null ? null : formatINRWhole(h.value),
+      unrealised: h.unrealised === null ? null : formatINRWhole(h.unrealised, { sign: true }),
+      returnPct: h.returnPct === null ? null : formatPercent(h.returnPct, { sign: true }),
+      gainTone: h.unrealised === null ? "text-muted" : gainClass(h.unrealised),
+      dayPct: h.dayPct === null ? null : formatPercent(h.dayPct, { sign: true }),
+      dayTone: h.dayPct === null ? "text-muted" : gainClass(h.dayPct),
+      xirr: xirrFor(h.id) === null ? null : formatPercent(xirrFor(h.id) as number, { sign: true }),
+      xirrTone: xirrFor(h.id) === null ? "text-muted" : gainClass(xirrFor(h.id) as number),
+      badges: [termBadge(h), freshnessBadge(h, today)].filter((b): b is NonNullable<typeof b> => b !== null),
       id: h.id,
       name: h.name,
       category: ASSET_RULES[h.type].category,
@@ -145,7 +182,7 @@ export default async function HoldingsPage({ searchParams }: { searchParams: Pro
               placeholder="Search name, platform or tag"
             />
             <div className="flex flex-wrap items-center gap-3 sm:contents">
-              <SortSelect options={SORT_OPTIONS} value={`${sort.key}:${sort.dir}`} basePath="/holdings" query={joinQs(qQs, fq, groupQs, viewQs)} />
+              <SortSelect options={priced ? [...VALUE_SORT_OPTIONS, ...SORT_OPTIONS] : SORT_OPTIONS} value={`${sort.key}:${sort.dir}`} basePath="/holdings" query={joinQs(qQs, fq, groupQs, viewQs)} />
               <ParamSelect param="group" label="Group holdings" value={groupBy} defaultValue="none" options={GROUP_OPTIONS} />
               <div className="hidden lg:block">
                 <SegmentLinks
@@ -177,11 +214,28 @@ export default async function HoldingsPage({ searchParams }: { searchParams: Pro
       {hasAny && (
         <div className="mb-4 flex flex-wrap items-end gap-x-8 gap-y-3">
           <div>
-            <p className="t-label">Total invested · by cost</p>
+            <p className="t-label">{priced ? "Current value" : "Total invested · by cost"}</p>
             <p className="t-kpi mt-1">
-              <Amount>{formatINRWhole(shownCost)}</Amount>
+              <Amount>{formatINRWhole(priced && valued.length ? shownValue : shownCost)}</Amount>
             </p>
           </div>
+          {priced && valued.length > 0 && (
+            <>
+              <div>
+                <p className="t-label">Invested</p>
+                <p className="t-kpi mt-1">
+                  <Amount>{formatINRWhole(shownCost)}</Amount>
+                </p>
+              </div>
+              <div>
+                <p className="t-label">Profit or loss</p>
+                <p className={`t-kpi mt-1 ${gainClass(shownPl)}`}>
+                  <Amount>{formatINRWhole(shownPl, { sign: true })}</Amount>
+                  {valuedCost > 0 && <span className="t-caption num"> {formatPercent((shownPl / valuedCost) * 100, { sign: true })}</span>}
+                </p>
+              </div>
+            </>
+          )}
           <div>
             <p className="t-label">Holdings</p>
             <p className="t-kpi num mt-1">
@@ -205,9 +259,13 @@ export default async function HoldingsPage({ searchParams }: { searchParams: Pro
         )}
       </SectionCard>
       {hasAny && (
-        <p className="t-caption mt-3">
-          Amounts are what you paid. Current value and profit or loss appear once prices are added.
-        </p>
+        <div className="t-caption mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>
+            {latest ? `Prices as of ${formatDate(latest)}.` : "No prices yet."}{" "}
+            {unvalued > 0 && `${unvalued} ${unvalued === 1 ? "holding has" : "holdings have"} no price or value: open it to add a value.`}
+          </span>
+          <RefreshPricesButton />
+        </div>
       )}
     </div>
   );

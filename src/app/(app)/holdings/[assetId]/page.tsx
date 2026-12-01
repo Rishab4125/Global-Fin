@@ -17,6 +17,8 @@ import { AssetEditor } from "@/features/holdings/AssetEditor";
 import { detailRows, lotTerms, splitByTerm } from "@/features/holdings/detail";
 import { buildHoldingRows } from "@/features/holdings/list";
 import { loadPortfolio } from "@/features/portfolio/data";
+import { loadValuations } from "@/features/prices/load";
+import { UpdateValueForm } from "@/features/prices/UpdateValueForm";
 import { deleteSaleAction } from "@/features/sales/actions";
 import { formatDate, formatINR, formatINRWhole, formatPercent, formatPrice, formatQty, gainClass } from "@/lib/format";
 
@@ -61,6 +63,9 @@ export default async function HoldingDetailPage({
   const dividendTotal = events.filter((e) => e.type === "dividend").reduce((s, e) => s + e.amount, 0);
   const hasSplit = factorNow !== 1;
 
+  const valuation = (await loadValuations(user.id, [asset])).get(assetId);
+  const worth = !holding || !valuation ? null : valuation.kind === "price" ? holding.qty * valuation.price : valuation.value;
+  const unrealised = worth === null || !holding ? null : worth - holding.cost;
   const terms = lotTerms(lots, pf.sold, rule.longTermMonths, today, factorNow);
   const termSplit = splitByTerm(terms);
   const where =
@@ -96,6 +101,21 @@ export default async function HoldingDetailPage({
       />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        {worth !== null && unrealised !== null && (
+          <>
+            <Kpi
+              label={valuation?.kind === "manual" ? "Value · your estimate" : "Current value"}
+              value={<Amount>{formatINRWhole(worth)}</Amount>}
+              hint={valuation ? `As of ${formatDate(valuation.asOf)}` : undefined}
+            />
+            <Kpi
+              label="Profit or loss"
+              value={<Amount>{formatINRWhole(unrealised, { sign: true })}</Amount>}
+              tone={unrealised > 0 ? "gain" : unrealised < 0 ? "loss" : "default"}
+              hint={holding && holding.cost > 0 ? formatPercent((unrealised / holding.cost) * 100, { sign: true }) : undefined}
+            />
+          </>
+        )}
         <Kpi label="Invested · as of today" value={<Amount>{formatINRWhole(holding?.cost ?? 0)}</Amount>} />
         <Kpi label="Quantity held" value={formatQty(holding?.qty ?? 0, asset.type)} />
         <Kpi label="Average cost" value={<Amount>{formatPrice(holding?.avgCost ?? 0, { crypto: asset.type === "crypto" })}</Amount>} />
@@ -173,6 +193,20 @@ export default async function HoldingDetailPage({
                 </>
               )}
             </SectionCard>
+
+            {holding && valuation?.kind !== "price" && (
+              <SectionCard
+                title="What is it worth?"
+                description={
+                  valuation
+                    ? `Your last estimate was on ${formatDate(valuation.asOf)}. Update it when the value changes.`
+                    : "This holding has no market price. Enter what it is worth so it counts in your value and profit."
+                }
+                flush
+              >
+                <UpdateValueForm assetId={asset.id} today={today} current={valuation?.kind === "manual" ? valuation.value : null} />
+              </SectionCard>
+            )}
 
             <div className="grid gap-5 lg:grid-cols-2">
               <SectionCard title="Where it is held" description="By what you paid." flush>

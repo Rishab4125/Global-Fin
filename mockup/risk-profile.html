@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Global Fin – Risk profile demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script>(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark")}catch(e){}})()</script>
+<style>
+:root{--bg:#f6f8f7;--surface:#fff;--surface2:#f1f5f3;--ink:#0f1a14;--muted:#64746b;--line:#e2e8e4;--primary:#0f7a4a;--primary-strong:#0b5f3a;--soft:#e6f4ec;--on-primary:#fff;--accent:#c58a2b;--accent-strong:#9a5b0a;--loss:#c8372d}
+:root.dark{color-scheme:dark;--bg:#0a110e;--surface:#111b16;--surface2:#16241d;--ink:#e9f1ed;--muted:#8fa398;--line:#1f3128;--primary:#34d399;--primary-strong:#6ee7b7;--soft:#10342a;--on-primary:#04130c;--accent:#e0a84a;--accent-strong:#e0a84a;--loss:#f87171}
+*{box-sizing:border-box}
+html,body{margin:0;max-width:100%;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:400 .875rem/1.45 Inter,ui-sans-serif,system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}button,select{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.ibtn{width:40px;height:40px;border:1px solid var(--line);background:var(--surface);border-radius:8px;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+main{max-width:640px;margin:0 auto;padding:16px 16px 48px}
+.t-page{font-size:1.25rem;font-weight:600;letter-spacing:-.02em}.t-title{font-size:1rem;font-weight:600}.t-cap{font-size:.75rem;font-weight:500;color:var(--muted)}.t-label{font-size:.8125rem;font-weight:500;color:var(--muted)}.t-strong{font-weight:600}
+.seg{display:flex;background:var(--surface2);border-radius:10px;padding:3px;gap:2px;margin:14px 0}
+.seg button{flex:1;border:0;background:none;padding:9px 10px;border-radius:8px;font-size:.8125rem;font-weight:500;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+.opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:14px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer}
+.opt:hover{border-color:color-mix(in srgb,var(--primary) 40%,transparent)}
+.opt.on{border-color:color-mix(in srgb,var(--primary) 50%,transparent);background:var(--soft)}
+.radio{width:18px;height:18px;border-radius:99px;border:2px solid var(--line);flex:none;margin-top:2px;display:grid;place-items:center}
+.opt.on .radio{border-color:var(--primary)}.opt.on .radio::after{content:"";width:8px;height:8px;border-radius:9px;background:var(--primary)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 18px;border-radius:8px;border:1px solid transparent;background:var(--primary);color:var(--on-primary);font-weight:600;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--ink);border-color:var(--line)}.btn[disabled]{opacity:.4;cursor:not-allowed}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.prog{height:6px;border-radius:6px;background:var(--surface2);overflow:hidden;margin:10px 0 16px}.prog>i{display:block;height:100%;background:var(--primary);transition:width .2s}
+.bar{display:grid;grid-template-columns:70px 1fr 40px;gap:10px;align-items:center;margin:8px 0}
+.track{height:12px;background:var(--surface2);border-radius:6px;overflow:hidden}.track i{display:block;height:100%;background:var(--primary);border-radius:6px}
+.badge{display:inline-flex;border-radius:99px;padding:2px 10px;font-size:.75rem;font-weight:600;background:var(--soft);color:var(--primary-strong)}
+.note{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--muted);font-size:.8125rem;margin-top:12px}
+.cmp{display:grid;gap:8px;grid-template-columns:1fr 1fr;margin-top:8px}.cmp .card{margin:0;padding:12px}
+</style>
+</head>
+<body>
+<header class="top"><b>Risk profile: two ways to set it</b><button class="ibtn" aria-label="Switch light or dark mode" onclick="theme()" id="th"></button></header>
+<main>
+  <h1 class="t-page">Choose how users set their risk profile</h1>
+  <p class="t-label" style="margin-top:4px">Decided: the questionnaire (B). The simple pick (A) is kept here for comparison. Each ends in the same three profiles and the same target mix, which drives the "Allocation vs target" card and the allocation idea in the Analyser.</p>
+  <div class="seg" id="mode"></div>
+  <div id="view"></div>
+  <div class="cmp">
+    <div class="card"><p class="t-strong">A. Simple pick</p><p class="t-cap" style="margin-top:4px">One screen, 10 seconds. User knows their own label. Risk: people over-rate their appetite.</p></div>
+    <div class="card"><p class="t-strong">B. Questionnaire</p><p class="t-cap" style="margin-top:4px">5 questions, 1 minute. Covers time horizon, reaction to a fall, income, experience and savings. More defensible.</p></div>
+  </div>
+  <div class="note">Decided: users answer the 5 questions the first time they open Analyser (skippable, defaults to Balanced) and can retake them in Preferences.</div>
+</main>
+<script>
+const I={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',moon:'<path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/>'};
+const ico=n=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
+function theme(){document.documentElement.classList.toggle('dark');try{localStorage.setItem('theme',document.documentElement.classList.contains('dark')?'dark':'light')}catch(e){}paintTheme()}
+function paintTheme(){document.getElementById('th').innerHTML=ico(document.documentElement.classList.contains('dark')?'sun':'moon')}
+
+const PROFILES={
+ Conservative:{Equity:25,Debt:60,Gold:15,Crypto:0,txt:'Protect what you have. Steady, lower swings, lower long-run growth.'},
+ Balanced:{Equity:50,Debt:30,Gold:15,Crypto:5,txt:'A mix of growth and stability. Accepts some falls for better growth.'},
+ Aggressive:{Equity:70,Debt:15,Gold:10,Crypto:5,txt:'Growth first. Comfortable with large falls and long waits.'}};
+const QS=[
+ ['When will you need most of this money?',['Within 3 years','3 to 5 years','5 to 10 years','More than 10 years']],
+ ['If your investments fell 20% in a month, you would:',['Sell everything','Sell some','Hold and wait','Invest more']],
+ ['Your income is:',['Uncertain','Stable, with people depending on it','Stable','Stable, with plenty left over']],
+ ['Your experience with stocks and equity funds:',['None','Under 2 years','2 to 5 years','More than 5 years']],
+ ['Emergency savings (6 months of expenses):',['None','Partly there','Yes','Yes, plus insurance']]];
+const st={mode:'B',pick:'Balanced',q:0,ans:[],done:null};
+const mix=p=>['Equity','Debt','Gold','Crypto'].map(k=>`<div class="bar"><span class="t-label">${k}</span><div class="track"><i style="width:${PROFILES[p][k]}%"></i></div><span class="t-strong">${PROFILES[p][k]}%</span></div>`).join('');
+const result=(p,how)=>`<div class="card" style="border-color:color-mix(in srgb,var(--primary) 40%,var(--line))"><div class="row"><div><p class="t-cap">Your risk profile</p><h2 class="t-title" style="margin-top:2px">${p}</h2></div><span class="badge">${how}</span></div><p class="t-label" style="margin:8px 0">${PROFILES[p].txt}</p><p class="t-cap" style="margin-top:8px">Target mix for your investments (real estate excluded)</p>${mix(p)}<div class="row" style="margin-top:12px"><button class="btn ghost" onclick="reset()">Change</button><button class="btn" onclick="alert('Saved (mock). The Analyser now compares you to this mix.')">Save profile</button></div></div>`;
+function simple(){return `<div class="card"><h2 class="t-title">How do you invest?</h2><p class="t-label" style="margin:4px 0 12px">Pick the one closest to you.</p>`+
+ Object.keys(PROFILES).map(p=>`<button class="opt ${st.pick===p?'on':''}" onclick="st.pick='${p}';draw()"><span class="radio"></span><span><span class="t-strong" style="display:block">${p}</span><span class="t-cap">${PROFILES[p].txt}</span></span></button>`).join('')+`<p class="t-cap" style="margin:10px 0 4px">Target mix</p>${mix(st.pick)}<div class="row" style="margin-top:12px"><button class="btn" style="width:100%" onclick="alert('Saved (mock). The Analyser now compares you to this mix.')">Save profile</button></div></div>`}
+function quiz(){
+ if(st.done)return result(st.done,'From 5 questions');
+ const q=QS[st.q];const cur=st.ans[st.q];
+ return `<div class="card"><div class="row"><span class="t-cap">Question ${st.q+1} of ${QS.length}</span><span class="t-cap">About 1 minute</span></div><div class="prog"><i style="width:${(st.q+(cur!==undefined?1:0))/QS.length*100}%"></i></div><h2 class="t-title" style="margin-bottom:12px">${q[0]}</h2>`+
+ q[1].map((o,i)=>`<button class="opt ${cur===i?'on':''}" onclick="st.ans[st.q]=${i};draw()"><span class="radio"></span><span class="t-strong" style="font-weight:500">${o}</span></button>`).join('')+
+ `<div class="row" style="margin-top:12px"><button class="btn ghost" ${st.q===0?'disabled':''} onclick="st.q--;draw()">Back</button><button class="btn" ${cur===undefined?'disabled':''} onclick="next()">${st.q===QS.length-1?'See my profile':'Next'}</button></div></div>`}
+function next(){if(st.q<QS.length-1){st.q++}else{const sc=st.ans.reduce((a,b)=>a+b+1,0);st.done=sc<=10?'Conservative':sc<=15?'Balanced':'Aggressive';st.score=sc}draw()}
+function reset(){st.q=0;st.ans=[];st.done=null;draw()}
+function draw(){
+ document.getElementById('mode').innerHTML=[['A','A. Simple pick'],['B','B. Questionnaire']].map(m=>`<button class="${st.mode===m[0]?'on':''}" onclick="st.mode='${m[0]}';draw()">${m[1]}</button>`).join('');
+ document.getElementById('view').innerHTML=st.mode==='A'?simple():quiz();
+ if(st.mode==='B'&&st.done)document.getElementById('view').insertAdjacentHTML('beforeend',`<p class="t-cap" style="margin:-4px 0 8px">Score ${st.score} of 20. Up to 10 is Conservative, 11 to 15 Balanced, 16 and above Aggressive.</p>`)}
+paintTheme();draw();
+</script>
+</body>
+</html>

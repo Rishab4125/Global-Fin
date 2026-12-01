@@ -29,6 +29,14 @@ const ISIN: FieldDef = {
   hint: "Optional. Lets imports and sync find this holding.",
 };
 
+const MF_ISIN: FieldDef = {
+  key: "isin",
+  label: "ISIN",
+  kind: "text",
+  placeholder: "INF879O01027",
+  hint: "Optional. Shows today's NAV and your profit. On your statement, or search the scheme on the AMFI site.",
+};
+
 /** Fields asked for each type, beyond the common ones (name, platform, date, quantity, price, fees). */
 export const TYPE_FIELDS: Partial<Record<AssetTypeId, FieldDef[]>> = {
   equity: [EXCHANGE, ISIN],
@@ -37,11 +45,13 @@ export const TYPE_FIELDS: Partial<Record<AssetTypeId, FieldDef[]>> = {
     { key: "plan", label: "Plan", kind: "select", required: true, options: ["Direct", "Regular"] },
     { key: "option", label: "Option", kind: "select", required: true, options: ["Growth", "IDCW"] },
     { key: "folio", label: "Folio number", kind: "text" },
+    MF_ISIN,
   ],
   debt_mf: [
     { key: "plan", label: "Plan", kind: "select", required: true, options: ["Direct", "Regular"] },
     { key: "option", label: "Option", kind: "select", required: true, options: ["Growth", "IDCW"] },
     { key: "folio", label: "Folio number", kind: "text" },
+    MF_ISIN,
   ],
   fd: [
     { key: "rate", label: "Interest rate (%)", kind: "number", required: true, decimals: 2, min: 0.01, max: 100, placeholder: "7.10" },

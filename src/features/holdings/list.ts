@@ -1,6 +1,8 @@
 // The Holdings list: what is held, where, and what it cost. Pure, so filters, search, sort and grouping are testable.
+import { termState, type TermState } from "../../domain/longTerm";
 import { ASSET_RULES, type AssetTypeId } from "../../domain/taxRules";
 import { sortRows, type Dir } from "../../lib/sort";
+import type { Valuation } from "../prices/valuation";
 
 const EPS = 1e-9;
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -37,7 +39,32 @@ export interface PlatformPart {
   cost: number;
 }
 
-export interface HoldingRow {
+/** A lot turning long-term within this many days is called out on its holding. */
+export const TURNING_LONG_DAYS = 30;
+
+export type TermSummary = "none" | "short" | "long" | "mixed";
+
+/** What the holding is worth today. All null when no price or manual value is known. */
+export interface HoldingValue {
+  value: number | null;
+  unrealised: number | null;
+  returnPct: number | null;
+  dayChange: number | null;
+  dayPct: number | null;
+  /** Date of the price, NAV or manual value used. */
+  valueAsOf: string | null;
+  valueSource: "amfi" | "nse" | "manual" | null;
+  term: TermSummary;
+  /** Fewest days until a lot that is in gain (or any lot, when unpriced) turns long-term. */
+  nextLongDays: number | null;
+}
+
+export interface ListExtras {
+  valuations?: Map<string, Valuation>;
+  today?: string;
+}
+
+export interface HoldingRow extends HoldingValue {
   id: string;
   name: string;
   type: AssetTypeId;
@@ -63,6 +90,59 @@ export interface HoldingList {
 const passes = (sel: string[] | undefined, v: string | string[]) =>
   !sel?.length || (Array.isArray(v) ? v : [v]).some((x) => sel.includes(x));
 
+const EMPTY_VALUE: HoldingValue = {
+  value: null,
+  unrealised: null,
+  returnPct: null,
+  dayChange: null,
+  dayPct: null,
+  valueAsOf: null,
+  valueSource: null,
+  term: "none",
+  nextLongDays: null,
+};
+
+/**
+ * Value, profit or loss, day change and tax term for one row. A market price is per unit; a manual value is for the
+ * whole holding, so a row filtered to one platform gets its share by units. A holding with neither stays unvalued.
+ */
+export function valueRow(
+  qty: number,
+  cost: number,
+  v: Valuation | undefined,
+  lots: { qty: number; cost: number; term: TermState }[],
+  holdingQty: number,
+  termKnown: boolean,
+): HoldingValue {
+  const out: HoldingValue = { ...EMPTY_VALUE };
+  const unitValue = v?.kind === "price" ? v.price : v?.kind === "manual" && holdingQty > 0 ? v.value / holdingQty : null;
+  if (v && unitValue !== null) {
+    const value = round2(qty * unitValue);
+    out.value = value;
+    out.unrealised = round2(value - cost);
+    out.returnPct = cost > 0 ? (out.unrealised / cost) * 100 : null;
+    out.valueAsOf = v.asOf;
+    out.valueSource = v.kind === "price" ? v.source : "manual";
+    if (v.kind === "price" && v.prevPrice !== null && v.prevPrice > 0) {
+      out.dayChange = round2(qty * (v.price - v.prevPrice));
+      out.dayPct = (v.price / v.prevPrice - 1) * 100;
+    }
+  }
+  if (termKnown) {
+    const termed = lots.filter((l) => l.term.kind !== "none");
+    if (termed.length) {
+      const longs = termed.filter((l) => l.term.kind === "long").length;
+      out.term = longs === termed.length ? "long" : longs === 0 ? "short" : "mixed";
+      const gainOf = (l: { qty: number; cost: number }) => (unitValue === null ? null : l.qty * unitValue - l.cost);
+      const days = termed
+        .filter((l) => l.term.kind === "short" && (gainOf(l) === null || (gainOf(l) as number) > 0))
+        .map((l) => (l.term as { daysToLong: number }).daysToLong);
+      out.nextLongDays = days.length ? Math.min(...days) : null;
+    }
+  }
+  return out;
+}
+
 /**
  * One row per holding with something left. Cost is the FIFO remaining lots plus fees, each lot rounded once to the
  * paisa (the same rule as the dashboard mix, so the totals agree). Quantity is in today's units after splits.
@@ -74,8 +154,11 @@ export function buildHoldingRows(
   assets: Map<string, ListAsset>,
   unitsNow: Map<string, number>,
   filters: ListFilters = {},
+  extras: ListExtras = {},
 ): HoldingList {
   const acc = new Map<string, HoldingRow>();
+  const parts = new Map<string, { qty: number; cost: number; term: TermState }[]>();
+  const totalQty = new Map<string, number>();
   let portfolioTotal = 0;
 
   for (const l of lots) {
@@ -86,6 +169,8 @@ export function buildHoldingRows(
     const platform = l.platform ?? "Other";
     const cost = round2(rem * (l.unitPrice + l.fees / l.qty));
     portfolioTotal += cost;
+    const unitsLeft = (rem * (unitsNow.get(l.assetId) ?? 1)) / (l.u ?? 1);
+    totalQty.set(a.id, (totalQty.get(a.id) ?? 0) + unitsLeft);
 
     if (
       !passes(filters.platform, platform) ||
@@ -109,7 +194,9 @@ export function buildHoldingRows(
       lastBuy: l.buyDate,
       tags: a.tags,
       byPlatform: [],
+      ...EMPTY_VALUE,
     };
+    parts.set(a.id, [...(parts.get(a.id) ?? []), { qty, cost, term: termState(l.buyDate, a.type, extras.today ?? "9999-12-31") }]);
     row.qty += qty;
     row.cost += cost;
     row.lastBuy = l.buyDate > row.lastBuy ? l.buyDate : row.lastBuy;
@@ -132,6 +219,7 @@ export function buildHoldingRows(
       avgCost: r.qty > 0 ? cost / r.qty : 0,
       platforms: byPlatform.map((p) => p.platform).sort(),
       byPlatform,
+      ...valueRow(r.qty, cost, extras.valuations?.get(r.id), parts.get(r.id) ?? [], totalQty.get(r.id) ?? r.qty, !!extras.today),
     };
   });
   return { rows, portfolioTotal: round2(portfolioTotal) };
@@ -146,10 +234,15 @@ export function searchRows(rows: HoldingRow[], text: string): HoldingRow[] {
   );
 }
 
-export const SORT_KEYS = ["invested", "name", "qty", "avg", "recent"] as const;
+export const SORT_KEYS = ["value", "pl", "plp", "day", "invested", "name", "qty", "avg", "recent"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 
 const getters: Record<SortKey, (r: HoldingRow) => string | number> = {
+  // Unvalued holdings sort last when high to low.
+  value: (r) => r.value ?? -Infinity,
+  pl: (r) => r.unrealised ?? -Infinity,
+  plp: (r) => r.returnPct ?? -Infinity,
+  day: (r) => r.dayPct ?? -Infinity,
   invested: (r) => r.cost,
   name: (r) => r.name,
   qty: (r) => r.qty,
@@ -185,6 +278,8 @@ export function groupHoldingRows(rows: HoldingRow[], by: GroupBy): HoldingGroup[
     if (by === "category") groups.set(r.category, [...(groups.get(r.category) ?? []), r]);
     else {
       for (const p of r.byPlatform) {
+        const share = r.qty > 0 ? p.qty / r.qty : 0;
+        const value = r.value === null ? null : round2(r.value * share);
         const part: HoldingRow = {
           ...r,
           platforms: [p.platform],
@@ -192,6 +287,10 @@ export function groupHoldingRows(rows: HoldingRow[], by: GroupBy): HoldingGroup[
           cost: p.cost,
           avgCost: p.qty > 0 ? p.cost / p.qty : 0,
           byPlatform: [p],
+          value,
+          unrealised: value === null ? null : round2(value - p.cost),
+          returnPct: value === null || p.cost <= 0 ? null : ((value - p.cost) / p.cost) * 100,
+          dayChange: r.dayChange === null ? null : round2(r.dayChange * share),
         };
         groups.set(p.platform, [...(groups.get(p.platform) ?? []), part]);
       }
