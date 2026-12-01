@@ -1,8 +1,18 @@
 "use client";
 
-import { Check, RefreshCw, TrendingUp } from "lucide-react";
+import { Check, IndianRupee, RefreshCw } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { refreshPricesAction } from "./actions";
+
+/** Circular "refresh" arrows with a rupee in the middle: refresh, and it is about prices. Only the arrows spin. */
+function PriceRefreshIcon({ spin }: { spin: boolean }) {
+  return (
+    <span className="relative inline-grid size-[18px] shrink-0 place-items-center" aria-hidden>
+      <RefreshCw size={18} className={spin ? "animate-spin" : ""} />
+      <IndianRupee size={8} strokeWidth={3} className="absolute" />
+    </span>
+  );
+}
 
 /**
  * Header button that pulls the latest end-of-day prices now (the daily job does it on its own). Styled like the
@@ -38,7 +48,7 @@ export function RefreshPricesButton() {
         }
         className="btn-ghost shrink-0 max-sm:!w-10 max-sm:!min-w-10 max-sm:!px-0"
       >
-        {pending ? <RefreshCw size={16} className="animate-spin" /> : done ? <Check size={16} /> : <TrendingUp size={16} />}
+        {done && !pending ? <Check size={18} /> : <PriceRefreshIcon spin={pending} />}
         <span className="hidden sm:inline">{label}</span>
       </button>
       {error && (

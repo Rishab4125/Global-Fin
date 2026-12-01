@@ -3,6 +3,7 @@
 import {
   ArrowLeftRight,
   BriefcaseBusiness,
+  ChartLine,
   LayoutDashboard,
   Plus,
   TrendingUp,
@@ -22,11 +23,13 @@ interface NavLink {
 const dashboard: NavLink = { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard };
 const holdings: NavLink = { href: "/holdings", label: "Holdings", short: "Holdings", icon: BriefcaseBusiness };
 const transactions: NavLink = { href: "/transactions", label: "Transactions", short: "Activity", icon: ArrowLeftRight };
+const analyser: NavLink = { href: "/analyser", label: "Analyser", short: "Analyser", icon: ChartLine };
 const gains: NavLink = { href: "/gains", label: "Gains", short: "Gains", icon: TrendingUp };
 
 const sections: { title: string; links: NavLink[] }[] = [
   { title: "Overview", links: [dashboard] },
   { title: "Portfolio", links: [holdings, transactions] },
+  { title: "Insights", links: [analyser] },
   { title: "Reports", links: [gains] },
 ];
 
@@ -77,7 +80,7 @@ export function SideNav() {
   );
 }
 
-/** Bottom tab bar for phones and tablets: Home, Holdings, Add, Activity, Gains. */
+/** Bottom tab bar for phones and tablets: Home, Holdings, Add, Activity, Analyser. Gains is reached from the Analyser. */
 export function BottomNav() {
   const path = usePathname();
   const { openAdd } = useOverlays();
@@ -111,7 +114,7 @@ export function BottomNav() {
           <TabLink link={transactions} active={isActive(path, transactions.href)} />
         </li>
         <li>
-          <TabLink link={gains} active={isActive(path, gains.href)} />
+          <TabLink link={analyser} active={isActive(path, analyser.href)} />
         </li>
       </ul>
     </nav>

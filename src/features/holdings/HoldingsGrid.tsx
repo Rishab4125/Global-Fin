@@ -62,13 +62,13 @@ export function HoldingsGrid({ groups, table }: { groups: HoldingGroupData[]; ta
               </p>
             </div>
           )}
-          <ul className={`grid gap-3 p-3 sm:grid-cols-2 sm:gap-4 sm:p-4 xl:grid-cols-3 ${table ? "lg:hidden" : "2xl:grid-cols-4"}`}>
+          <ul className={`grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 sm:gap-4 sm:p-4 xl:grid-cols-3 ${table ? "lg:hidden" : "2xl:grid-cols-4"}`}>
             {g.rows.map((h) => {
               const on = editing && selected.has(h.id);
               return (
                 <li
                   key={h.id}
-                  className={`relative flex flex-col rounded-xl border bg-surface p-4 transition ${
+                  className={`relative flex min-w-0 flex-col rounded-xl border bg-surface p-4 transition ${
                     on ? "border-primary bg-primary-soft ring-1 ring-primary" : "border-line hover:border-primary/40"
                   }`}
                 >
@@ -140,7 +140,7 @@ export function HoldingsGrid({ groups, table }: { groups: HoldingGroupData[]; ta
                           <dd className={`t-body-strong num mt-0.5 ${h.xirrTone}`}>{h.xirr ?? "–"}</dd>
                         </div>
                       </dl>
-                      <p className="t-caption num mt-2 truncate">
+                      <p className="t-caption mt-2 truncate">
                         {h.qty} units · avg <Amount>{h.avgCost}</Amount> · {h.share} of portfolio
                       </p>
                     </>

@@ -222,3 +222,17 @@ export const manualValues = pgTable(
     uniqueIndex("manual_values_asset_day_uq").on(t.assetId, t.asOf),
   ],
 );
+
+/** What the user did with an Analyser idea: marked done, snoozed or dismissed. Ideas themselves are calculated, not stored. */
+export const insights = pgTable(
+  "insights",
+  {
+    userId: text("user_id").notNull(),
+    key: text("key").notNull(),
+    /** done, snoozed or dismissed */
+    status: text("status").notNull(),
+    snoozedUntil: date("snoozed_until", { mode: "string" }),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
