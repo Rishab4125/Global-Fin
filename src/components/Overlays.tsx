@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardPlus, MoreHorizontal, Plus, RefreshCw, TrendingDown, Upload, type LucideIcon } from "lucide-react";
+import { CalendarCheck, ClipboardPlus, MoreHorizontal, PencilLine, Plus, RefreshCw, TrendingDown, Upload, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -25,6 +25,8 @@ export interface OverlayUser {
 const ADD_ITEMS: { href: string; label: string; hint: string; icon: LucideIcon }[] = [
   { href: "/holdings?add=1", label: "Add investment", hint: "Something you bought elsewhere", icon: Plus },
   { href: "/sell", label: "Add sale", hint: "Record a sale that already happened", icon: TrendingDown },
+  { href: "/holdings/maturity", label: "Record maturity", hint: "An FD, RD or bond that was paid out", icon: CalendarCheck },
+  { href: "/holdings/value", label: "Update value", hint: "What an FD, gold, property or PPF is worth now", icon: PencilLine },
   { href: "/gains/misc?add=1", label: "Add misc / dividend", hint: "F&O, interest or other. Dividends: open the holding", icon: ClipboardPlus },
   { href: "/holdings/import", label: "Import trades", hint: "Zerodha or Groww reports", icon: Upload },
   { href: "/holdings/sync", label: "Sync", hint: "Pull holdings from Zerodha Kite", icon: RefreshCw },

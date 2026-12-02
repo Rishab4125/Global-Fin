@@ -11,6 +11,7 @@ import { requireUser } from "@/features/auth/session";
 import { buildFeed, groupByMonth, KIND_BADGE, KIND_LABEL, type FeedItem } from "@/features/activity/feed";
 import { PeriodFilter } from "@/features/dashboard/PeriodFilter";
 import { loadPortfolio } from "@/features/portfolio/data";
+import { loadValueHistory } from "@/features/prices/load";
 import { filterQs, passes, readFilters } from "@/lib/filters";
 import { formatDate, formatDayMonth, formatINR, formatINRWhole, formatPrice, formatQty, gainClass, MINUS } from "@/lib/format";
 import { parseSort, sortRows } from "@/lib/sort";
@@ -24,7 +25,8 @@ function hrefFor(t: FeedItem): string {
   if (t.kind === "misc") return "/gains/misc";
   if (!t.assetId) return "/holdings";
   if (t.kind === "buy") return `/holdings/${t.assetId}/lots/${t.id}`;
-  if (t.kind === "sell" || t.kind === "buyback") return `/holdings/${t.assetId}/sales/${t.id}`;
+  if (t.kind === "sell" || t.kind === "buyback" || t.kind === "maturity") return `/holdings/${t.assetId}/sales/${t.id}`;
+  if (t.kind === "value") return `/holdings/${t.assetId}`;
   return `/holdings/${t.assetId}?tab=events`;
 }
 
@@ -45,6 +47,7 @@ export default async function ActivityPage({
     sales: pf.saleEvents,
     misc: pf.miscEvents,
     actions: pf.actions,
+    values: await loadValueHistory(user.id),
   });
 
   const today = todayIso();
@@ -107,7 +110,12 @@ export default async function ActivityPage({
     <div>
       <PageHeader
         title="Activity"
-        description="Every purchase, sale, dividend and event, newest first. Open an entry to edit it."
+        description="Every purchase, sale, dividend, maturity, value update and event, newest first. Open an entry to edit it."
+        actions={
+          <Link href="/gains" className="btn-ghost shrink-0">
+            Gains and export
+          </Link>
+        }
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <ListSearch
@@ -252,7 +260,7 @@ export default async function ActivityPage({
                           className="btn-ghost !h-8 !px-2.5"
                         >
                           <Pencil size={14} />
-                          <span>{t.kind === "buy" || t.kind === "sell" || t.kind === "buyback" ? "Edit" : "Open"}</span>
+                          <span>{t.kind === "buy" || t.kind === "sell" || t.kind === "buyback" || t.kind === "maturity" ? "Edit" : "Open"}</span>
                         </Link>
                       </td>
                     </tr>

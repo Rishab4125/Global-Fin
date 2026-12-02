@@ -6,7 +6,6 @@ import {
   ChartLine,
   LayoutDashboard,
   Plus,
-  TrendingUp,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -24,18 +23,19 @@ const dashboard: NavLink = { href: "/dashboard", label: "Dashboard", short: "Hom
 const holdings: NavLink = { href: "/holdings", label: "Holdings", short: "Holdings", icon: BriefcaseBusiness };
 const transactions: NavLink = { href: "/transactions", label: "Transactions", short: "Activity", icon: ArrowLeftRight };
 const analyser: NavLink = { href: "/analyser", label: "Analyser", short: "Analyser", icon: ChartLine };
-const gains: NavLink = { href: "/gains", label: "Gains", short: "Gains", icon: TrendingUp };
 
 const sections: { title: string; links: NavLink[] }[] = [
   { title: "Overview", links: [dashboard] },
   { title: "Portfolio", links: [holdings, transactions] },
   { title: "Insights", links: [analyser] },
-  { title: "Reports", links: [gains] },
 ];
 
-/** Selling happens from a holding, and Misc is part of Gains, so those paths keep their parent tab lit. */
+/** Selling happens from a holding, and the Gains pages sit under the Analyser, so those paths keep their parent tab lit. */
 const isActive = (path: string, href: string) =>
-  path === href || path.startsWith(href + "/") || (href === "/holdings" && path.startsWith("/sell"));
+  path === href ||
+  path.startsWith(href + "/") ||
+  (href === "/holdings" && path.startsWith("/sell")) ||
+  (href === "/analyser" && path.startsWith("/gains"));
 
 /** Desktop sidebar navigation, with the Add button under it. */
 export function SideNav() {

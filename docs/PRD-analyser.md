@@ -94,6 +94,8 @@ Four tabs plus a primary Add action.
 
 Changes from `PRD.md` section 6.1: the **Gains** tab is retired. Its three views move into the Analyser Tax segment (summary and tax events) and Activity (sale and misc rows). The "+" button stays, as before.
 
+**As built (slice D):** Gains is no longer a tab in the phone bar or the sidebar. Its pages still exist and are reached from **Activity** ("Gains and export", top right) and from the Analyser **Tax** view (link under Tax events). The Analyser tab stays lit while on a Gains page. Recording a sale now lands on Activity, where it appears, instead of on the Gains Sales list. Moving the Gains pages' content fully into Activity and the Tax view is still open.
+
 ### 4.2 Profile and settings
 Reached from the avatar (top-right on mobile, "My profile" box at the bottom of the sidebar). One menu, same on both: Profile, Tax settings, Connected platforms, Platforms and tags, Preferences, Data and export, About, Appearance (light or dark), Sign out. Unchanged from today except Preferences gains **risk profile** and **default target allocation**.
 
@@ -224,6 +226,11 @@ See section 6 for the engine. Screen layout:
 **New: Maturity.** Records an FD, RD or bond paid out: amount received, interest portion, date. The interest portion becomes income taxed at slab rate in the year of receipt. The holding is closed.
 
 **New: Value update.** For assets without a market price (FD, gold coin, property, PPF, other): asset, new value, as-of date. Each update is kept as a dated entry so net worth history is correct. Assets show "updated N days ago", amber after 90 days.
+
+**As built (slice D).** Both are reached from the Add menu (**Record maturity**, **Update value**) and show in the feed.
+- **Maturity:** a page lists deposits and bonds (soonest due first); picking one opens a form with the date paid out and the **amount received**. It records the ordinary closing sale of everything held at that amount, so the interest is income taxed at the slab rate and appears in Tax. The feed labels the sale of an FD or RD a Maturity, and a bond sale a Maturity only from its maturity date. The form shows the interest earned before saving.
+- **Value update:** one page lists every holding with no market price, those with no value first, then the oldest estimates (marked old after 90 days), each with a value and date field. Each entry is kept with its date (entering the same day again corrects it) and shows in the feed as a Value update with no cash movement.
+- **Not built:** an Interest entry type (interest is still typed as a misc entry), and a Buy shortcut in the Add menu (Add investment covers it).
 
 ---
 

@@ -60,3 +60,48 @@ describe("groupByMonth", () => {
     expect(monthLabel("2026-01")).toBe("January 2026");
   });
 });
+
+describe("maturity and value updates", () => {
+  const base: FeedInput = {
+    assets: [
+      { id: "fd", name: "HDFC FD", type: "fd" },
+      { id: "bond", name: "Satin bond", type: "bond_listed", details: { maturity: "2026-06-30" } },
+      { id: "x", name: "ITC", type: "equity" },
+    ],
+    lots: [],
+    sales: [
+      { id: "s-fd", assetId: "fd", date: "2026-04-01", qty: 1, price: 540000, fees: 0, platforms: ["HDFC Bank"] },
+      { id: "s-b1", assetId: "bond", date: "2026-06-30", qty: 10, price: 1000, fees: 0 },
+      { id: "s-b2", assetId: "bond", date: "2026-02-01", qty: 10, price: 990, fees: 0 },
+      { id: "s-x", assetId: "x", date: "2026-03-01", qty: 5, price: 200, fees: 0 },
+    ],
+    misc: [],
+    actions: [],
+    values: [{ id: "v1", assetId: "fd", value: 520000, asOf: "2026-02-15" }],
+  };
+  const kinds = Object.fromEntries(buildFeed(base).map((f) => [f.key, f.kind]));
+
+  it("calls the sale that closes an FD a maturity", () => {
+    expect(kinds["sell-s-fd"]).toBe("maturity");
+  });
+
+  it("calls a bond sale a maturity only from its maturity date", () => {
+    expect(kinds["sell-s-b1"]).toBe("maturity");
+    expect(kinds["sell-s-b2"]).toBe("sell");
+  });
+
+  it("leaves an ordinary sale alone", () => {
+    expect(kinds["sell-s-x"]).toBe("sell");
+  });
+
+  it("lists a value update with the value, and no cash", () => {
+    const v = buildFeed(base).find((f) => f.kind === "value")!;
+    expect(v).toMatchObject({ name: "HDFC FD", date: "2026-02-15", amount: 520000, cash: 0, detail: "Valued at ₹5,20,000" });
+  });
+
+  it("keeps a maturity as cash in, and a value update out of the cash total", () => {
+    const g = groupByMonth(buildFeed(base));
+    expect(g.find((m) => m.key === "2026-04")!.net).toBe(540000);
+    expect(g.find((m) => m.key === "2026-02")!.net).toBe(9900); // the Feb bond sale only; the value update adds nothing
+  });
+});

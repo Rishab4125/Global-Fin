@@ -32,3 +32,21 @@ export async function loadValuations(
     return new Map();
   }
 }
+
+export interface ValueEntry {
+  id: string;
+  assetId: string;
+  value: number;
+  asOf: string;
+}
+
+/** Every value the user entered for a holding with no price, for the Activity feed. Empty if the table is unreadable. */
+export async function loadValueHistory(userId: string): Promise<ValueEntry[]> {
+  try {
+    const rows = await db.select().from(manualValues).where(eq(manualValues.userId, userId));
+    return rows.map((r) => ({ id: r.id, assetId: r.assetId, value: Number(r.value), asOf: r.asOf }));
+  } catch (e) {
+    console.error("Could not load value history.", e);
+    return [];
+  }
+}
