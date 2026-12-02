@@ -12,6 +12,8 @@ import { fyOptions } from "@/domain/period";
 import { requireUser } from "@/features/auth/session";
 import { buildAllocation, profileOf, type Profile } from "@/features/analyser/allocation";
 import { benchmarkById, benchmarkXirr } from "@/features/analyser/benchmarks";
+import { costsFor, earlySaleTax } from "@/features/analyser/costs";
+import { CostsView } from "@/features/analyser/CostsView";
 import { loadBenchmarkSeries } from "@/features/analyser/benchmarkLoad";
 import { IdeaCard } from "@/features/analyser/IdeaCard";
 import { buildTaxIdeas } from "@/features/analyser/ideas";
@@ -45,7 +47,7 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
   const earliest = [...pf.lots.map((l) => l.buyDate), ...events.map((e) => e.date)].sort()[0] ?? null;
   const fys = fyOptions(earliest, today);
   const fy = fys.includes(query.fy ?? "") ? (query.fy as string) : currentFy;
-  const seg = query.seg === "ideas" ? "ideas" : query.seg === "tax" ? "tax" : "performance";
+  const seg = query.seg === "ideas" ? "ideas" : query.seg === "tax" ? "tax" : query.seg === "costs" ? "costs" : "performance";
 
   const current = fyTax(pf.rows, currentFy);
   const all = buildTaxIdeas({ positions, lots: pf.lots, sold: pf.sold, unitsNow: factor, events, slabRate: pf.slabRate, today, fy: current });
@@ -115,11 +117,23 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
             items={[
               { href: "/analyser", label: "Performance", active: seg === "performance" },
               { href: "/analyser?seg=tax", label: "Tax", active: seg === "tax" },
+              { href: "/analyser?seg=costs", label: "Costs", active: seg === "costs" },
               { href: "/analyser?seg=ideas", label: shown.length ? `Ideas (${shown.length})` : "Ideas", active: seg === "ideas" },
             ]}
           />
           {seg === "performance" ? (
             performance
+          ) : seg === "costs" ? (
+            <CostsView
+              costs={costsFor(fy, pf.lots, pf.saleEvents, pf.miscEvents)}
+              early={earlySaleTax(pf.rows, fy, pf.slabRate)}
+              fys={fys}
+              fy={fy}
+              currentFy={currentFy}
+              regularFunds={pf.assets
+                .filter((a) => (a.type === "equity_mf" || a.type === "debt_mf") && a.details.plan === "Regular" && positions.some((p) => p.assetId === a.id))
+                .map((a) => ({ assetId: a.id, name: a.name }))}
+            />
           ) : seg === "tax" ? (
             <TaxView
               t={fyTax(pf.rows, fy)}

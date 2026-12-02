@@ -574,20 +574,29 @@ function taxTab(){
  <div class="card"><h3 class="t-title">Losses you can use</h3><p class="sub">Unrealised short-term losses that could offset gains</p>
   ${H.filter(h=>h.stg<0).map(h=>`<div class="row"><span>${h.name}</span>${amt(inr(h.stg),'loss t-strong')}</div>`).join('')||'<p class="t-cap">None right now.</p>'}</div>`}
 
+/* Fees as the records hold them. Sample coverage: most imports carry no brokerage, STT or other charges. */
+const COSTS={'2026-27':{rows:[['Groww',29,0,232169,0],['Zerodha',30,1,185771,40],['Stable Money',2,0,160259,0]],misc:650,
+ early:[{n:'Tata Motors (sold 100)',d:'2026-09-12',g:9000,x:702},{n:'INFY (sold 10)',d:'2026-10-15',g:2600,x:203}]},
+ '2025-26':{rows:[['Zerodha',49,0,266138,0],['Groww',12,0,6716,0]],misc:0,early:[{n:'Wipro (sold 60)',d:'2025-11-02',g:0,x:0}].filter(e=>e.x>0)}};
 function costs(){
- const fy=S.fy;const rows=FEES[fy]||[];const fees=sum(rows,r=>r[1]),tov=sum(rows,r=>r[2]);const gain=sum(REAL.filter(x=>x.fy===fy&&x.k!=='Slab'),x=>x.g);
- const reg=H.filter(h=>h.plan==='Regular');const drag=sum(reg,h=>h.val*(h.er-h.erd)/100);
+ const c=COSTS[S.fy]||COSTS['2026-27'];
+ const trades=sum(c.rows,r=>r[1]),rec=sum(c.rows,r=>r[2]),tov=sum(c.rows,r=>r[3]),fees=sum(c.rows,r=>r[4])+c.misc,early=sum(c.early,e=>e.x);
+ const cov=trades?rec/trades:0;
+ const reg=H.filter(h=>h.plan==='Regular');
  return `
- <div class="tools" style="margin-bottom:12px"><select class="sm" onchange="set('fy',this.value)">${['2026-27','2025-26'].map(f=>`<option value="${f}" ${f===S.fy?'selected':''}>FY ${f}</option>`).join('')}</select></div>
- <div class="g3" style="margin-bottom:12px"><div class="kcard"><p class="t-cap">Fees paid</p><div class="t-kpi">${amt(inr(fees),'loss')}</div></div><div class="kcard"><p class="t-cap">Of turnover</p><div class="t-kpi">${(fees/(tov||1)*100).toFixed(2)}%</div></div><div class="kcard"><p class="t-cap">Of gains</p><div class="t-kpi">${gain>0?(fees/gain*100).toFixed(0)+'%':'—'}</div></div></div>
- <div class="g2">
-  <div class="card"><h3 class="t-title">By platform</h3><p class="sub">Brokerage, charges and fees</p>${bars(rows.map(r=>({n:r[0],v:r[1],cls:'alt',col:false})),Math.max(...rows.map(r=>r[1]),1),inr)}</div>
-  <div class="card"><h3 class="t-title">Fund expenses</h3><p class="sub">Hidden in NAV, not on any statement</p>
-   <div class="row"><span class="t-label">Regular-plan extra cost</span>${amt(inr(drag)+' / yr','t-strong loss')}</div>
-   ${reg.map(h=>`<div class="det"><span>${h.name}</span><span class="num">${h.er}% vs ${h.erd}% direct</span></div>`).join('')}
-   <button class="btn ghost sm" style="margin-top:8px" onclick="go('analyser','Recommendations')">See the switch idea</button></div>
- </div>
- <div class="note">Brokerage comes from imported contract notes and P&amp;L files. Fund expense ratios come from AMFI scheme data.</div>`}
+ <div class="tools" style="margin-bottom:12px"><select class="sm" onchange="set('fy',this.value)">${['2026-27','2025-26'].map(f=>`<option value="${f}" ${f===S.fy?'selected':''}>FY ${f}${f==='2026-27'?' (current)':''}</option>`).join('')}</select></div>
+ <div class="card hero"><p class="t-label">Fees you have recorded, FY ${S.fy}</p><div class="t-hero" style="margin-top:4px">${amt(inr(fees))}</div>
+  <p class="t-cap" style="margin-top:8px">${trades?`${rec} of ${trades} trades have a fee recorded.${rec<trades?' Many imports do not include brokerage, STT or other charges, so what you really paid is higher than this. Add fees when you record a trade, or import a file that includes them.':''}`:'No purchases or sales in this year.'}</p></div>
+ <div class="g3" style="margin-bottom:12px"><div class="kcard"><p class="t-cap">Value traded</p><div class="t-kpi">${amt(compact(tov))}</div><p class="t-cap s">buys plus sells</p></div><div class="kcard"><p class="t-cap">Trades</p><div class="t-kpi">${trades}</div></div><div class="kcard"><p class="t-cap">Fees share</p><div class="t-kpi ${cov>=.5?'':'muted'}">${cov>=.5?(fees/tov*100).toFixed(2)+'%':'–'}</div><p class="t-cap s">${cov>=.5?'of value traded':'needs fees on most trades'}</p></div></div>
+ <div class="card flush" style="padding:0;overflow:hidden"><div style="padding:14px 16px 6px"><h3 class="t-title">By platform</h3><p class="sub" style="margin:0 0 8px">Fees recorded, and how many trades they cover.</p></div>
+  ${c.rows.map(r=>`<div class="frow" style="grid-template-columns:1fr auto;cursor:default"><div><div class="t-strong">${r[0]}</div><div class="t-cap">${r[1]} trades · ${amt(compact(r[3]))} traded</div></div><div style="text-align:right">${r[2]===0?'<span class="t-cap">Not recorded</span>':amt(inr(r[4]),'t-strong')+`<div class="t-cap">on ${r[2]} of ${r[1]}</div>`}</div></div>`).join('')}
+  ${c.misc?`<div class="frow" style="grid-template-columns:1fr auto;cursor:default"><div><div class="t-strong">Misc entries</div><div class="t-cap">Typed on misc entries</div></div>${amt(inr(c.misc),'t-strong')}</div>`:''}</div>
+ <div class="card"><h3 class="t-title">Tax paid for selling early</h3><p class="sub">Extra tax on gains from sales made before the long-term date, compared with the same gain sold after it.</p>
+  <div class="t-kpi">${amt(inr(early))}</div>
+  ${c.early.length?c.early.map(e=>`<div class="row" style="padding:9px 0;border-bottom:1px solid var(--line)"><div><div class="t-strong trunc">${e.n}</div><div class="t-cap">${dt(e.d)} · gain ${amt(inr(e.g))}</div></div>${amt(inr(e.x),'t-strong loss')}</div>`).join(''):'<p class="t-cap" style="margin-top:8px">No sale at a short-term gain in this year.</p>'}
+  <p class="t-cap" style="margin-top:10px">An estimate with cess. Where the gain would have been long-term equity, the tax-free yearly limit could make the real difference larger.</p></div>
+ ${reg.length?`<div class="card"><h3 class="t-title">Regular-plan funds</h3><p class="sub">Regular plans cost more each year than Direct plans of the same fund.</p>${reg.map(h=>`<div class="det"><span class="t-strong">${h.name}</span></div>`).join('')}<p class="t-cap" style="margin-top:8px">How much the Direct plan would save needs each fund's expense ratio, which the app does not have yet.</p></div>`:''}
+ `}
 
 function recCard(r){
  const open=S.rexp[r.id];

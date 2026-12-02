@@ -191,11 +191,15 @@ Filter: financial year.
 
 | Block | What it shows |
 |---|---|
-| Three KPIs | Fees paid · Fees as % of turnover · Fees as % of gains |
-| By platform | Brokerage, STT, charges and fees per platform |
-| Fund expenses | Extra cost per year of Regular-plan funds vs Direct, with expense ratios |
+| Fees you have recorded | Total fees in the year, and **how many trades have a fee recorded**. When some do not, the card says what you really paid is higher |
+| Three KPIs | Value traded · Trades · Fees as a share of value traded (shown only when most trades have a fee recorded, otherwise "–", since it would understate the cost) |
+| By platform | Trades, value traded and fees per platform. A platform with trades but no fee data says **Not recorded**, never ₹0. Brokerage typed on misc entries shows as its own row |
+| Tax paid for selling early | Extra tax in the year from selling at a gain before the long-term date, against the same gain after it, with the biggest sales listed |
+| Regular-plan funds | Funds held in a Regular plan, with the note that the saving needs expense ratios |
 
-Brokerage comes from imported contract notes and P&L files; where a platform gives no fee data, the row says "Not available" rather than showing 0.
+**Why the emphasis on coverage.** The Zerodha P&L and Groww order-history imports carry no brokerage, STT or other charges, so a recorded-fees total can be a small fraction of the real cost. On the owner's own data, 60 of 61 trades in FY 2026-27 had no fee. The view therefore reports coverage first and leads with the one cost the records fully support, the tax paid for selling early. Trades shared across platforms are split by the units taken from each.
+
+**Not built yet:** the Regular-versus-Direct saving in rupees (needs each fund's expense ratio, which has no free source wired in), platform fee comparison, and estimated statutory charges.
 
 #### 5.3.4 Ideas
 See section 6 for the engine. Screen layout:
