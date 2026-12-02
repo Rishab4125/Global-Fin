@@ -10,7 +10,9 @@ import { financialYear, todayIso } from "@/domain/dates";
 import type { GainEvent } from "@/domain/gains";
 import { fyOptions } from "@/domain/period";
 import { requireUser } from "@/features/auth/session";
-import { buildAllocation, profileOf, type Profile } from "@/features/analyser/allocation";
+import { redirect } from "next/navigation";
+import { DEFAULT_PROFILE, buildAllocation, profileOf, type Profile } from "@/features/analyser/allocation";
+import { loadRiskProfile } from "@/features/analyser/riskLoad";
 import { benchmarkById, benchmarkXirr } from "@/features/analyser/benchmarks";
 import { costsFor, earlySaleTax } from "@/features/analyser/costs";
 import { CostsView } from "@/features/analyser/CostsView";
@@ -56,6 +58,10 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
 
   const empty = pf.lots.length === 0 && events.length === 0;
 
+  // First time in Analyser: offer the short questionnaire once (it can be skipped, which stores Balanced).
+  const risk = await loadRiskProfile(user.id);
+  if (!empty && risk.kind === "none" && seg === "performance") redirect("/analyser/risk-profile?first=1");
+
   // Performance: only worked out (and the benchmark only fetched) when that view is open.
   let performance: React.ReactNode = null;
   if (seg === "performance" && !empty) {
@@ -65,7 +71,9 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
     const benchmark = benchmarkById(query.bm);
     const series = await loadBenchmarkSeries(benchmark.code);
     const metric: Metric = query.cm === "xirr" ? "xirr" : query.cm === "gain" ? "gain" : "return";
-    const profile = profileOf(query.profile);
+    // The saved profile is the default; ?profile= only previews another one.
+    const ownProfile = risk.kind === "saved" ? risk.saved.profile : DEFAULT_PROFILE;
+    const profile = query.profile ? profileOf(query.profile) : ownProfile;
     const link = (over: Record<string, string | undefined>) => {
       const params = new URLSearchParams();
       for (const [k, v] of Object.entries({ bm: query.bm, profile: query.profile, cm: query.cm, ...over })) if (v) params.set(k, v);
@@ -86,7 +94,10 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
         bottom={contrib.bottom}
         allocation={buildAllocation(positions, profile)}
         profile={profile}
-        profileHref={(p: Profile) => link({ profile: p === "Balanced" ? undefined : p })}
+        profileHref={(p: Profile) => link({ profile: p === ownProfile ? undefined : p })}
+        ownProfile={ownProfile}
+        profileSet={risk.kind === "saved" && risk.saved.method === "questionnaire"}
+        profileCanBeSet={risk.kind !== "unavailable"}
         concentration={concentration(positions)}
         unvaluedCount={positions.filter((p) => p.value === null).length}
       />

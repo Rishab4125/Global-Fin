@@ -4,6 +4,7 @@ import {
   boolean,
   date,
   index,
+  integer,
   jsonb,
   numeric,
   pgTable,
@@ -224,6 +225,16 @@ export const manualValues = pgTable(
 );
 
 /** What the user did with an Analyser idea: marked done, snoozed or dismissed. Ideas themselves are calculated, not stored. */
+/** The risk profile a user chose (questionnaire) or was given by skipping (Balanced). Kept apart from user_settings so a missing table cannot break the rest of the app. */
+export const riskProfiles = pgTable("risk_profiles", {
+  userId: text("user_id").primaryKey(),
+  profile: text("profile").notNull(),
+  score: integer("score"),
+  /** questionnaire or skipped */
+  method: text("method").notNull(),
+  takenOn: date("taken_on", { mode: "string" }).notNull().defaultNow(),
+});
+
 export const insights = pgTable(
   "insights",
   {

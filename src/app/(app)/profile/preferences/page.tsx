@@ -1,9 +1,18 @@
+import Link from "next/link";
 import { PageHeader, SectionCard } from "@/components/ui";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { requireUser } from "@/features/auth/session";
+import { loadRiskProfile } from "@/features/analyser/riskLoad";
+import { MAX_SCORE } from "@/features/analyser/riskProfile";
+import { formatDate } from "@/lib/format";
 
 export const metadata = { title: "Preferences" };
 
-export default function PreferencesPage() {
+export default async function PreferencesPage() {
+  const user = await requireUser();
+  const risk = await loadRiskProfile(user.id);
+  const saved = risk.kind === "saved" ? risk.saved : null;
+
   return (
     <div>
       <PageHeader title="Preferences" description="How the app looks and shows your numbers." />
@@ -13,6 +22,26 @@ export default function PreferencesPage() {
             <ThemeToggle variant="segmented" />
           </div>
         </SectionCard>
+        {risk.kind !== "unavailable" && (
+          <SectionCard title="Risk profile" description="Sets the reference mix your investments are compared with in the Analyser. It is not advice.">
+            <p className="text-sm">
+              {saved ? (
+                <>
+                  <strong>{saved.profile}</strong>
+                  <span className="text-muted">
+                    {saved.method === "skipped" ? " (default, questions skipped)" : saved.score !== null ? ` (score ${saved.score} of ${MAX_SCORE})` : ""} · set on{" "}
+                    {formatDate(saved.takenOn)}
+                  </span>
+                </>
+              ) : (
+                <span className="text-muted">Not set yet. Balanced is used.</span>
+              )}
+            </p>
+            <Link href="/analyser/risk-profile" className="btn-ghost mt-3 inline-flex">
+              {saved?.method === "questionnaire" ? "Retake" : "Answer the questions"}
+            </Link>
+          </SectionCard>
+        )}
         <SectionCard title="Mix shows" description="Your mix on the dashboard is by what you paid (cost). A by-value view arrives once prices are added.">
           <p className="text-sm text-muted">Cost</p>
         </SectionCard>

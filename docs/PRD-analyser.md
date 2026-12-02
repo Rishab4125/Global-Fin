@@ -292,6 +292,7 @@ Score out of 20: **up to 10 Conservative, 11 to 15 Balanced, 16 and above Aggres
 
 - **When asked:** the first time the user opens Analyser (skippable; skipping uses Balanced and shows a small "Set your risk profile" link on the Allocation card). Also available any time in Profile > Preferences, where "Retake" restarts the questions.
 - **Stored:** the profile, the score, the date taken and the method, in `user_settings`. The user can override the target mix by hand; an override shows as "Custom".
+- **As built (slice E):** one page, `/analyser/risk-profile`, with all five questions (radio buttons, no script needed), a result screen showing the score and reference mix, and "Skip for now" on first visit. The first time Analyser's Performance view opens with no saved profile, it redirects there once. The answer is stored in its own table, `risk_profiles` (`scripts/p1-risk.sql`), not in `user_settings`, so a missing table cannot break the rest of the app; if the table is missing nothing asks the user to answer. The Allocation card defaults to the saved profile; the Conservative/Balanced/Aggressive switch is a preview, and the card says which one is the user's own. Retake is on the card and in Profile > Preferences. **Not built:** the hand-edited "Custom" mix.
 - **Retake prompt:** none automatic in this release.
 - **Preview:** the Performance tab lets the user try another profile without saving, as in the mock.
 - **Educational framing:** the result screen says it is a way to compare the user's mix to a reference, not an assessment of suitability.

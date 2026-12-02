@@ -42,6 +42,9 @@ export function PerformanceView({
   allocation,
   profile,
   profileHref,
+  ownProfile,
+  profileSet,
+  profileCanBeSet,
   concentration,
   unvaluedCount,
 }: {
@@ -58,6 +61,11 @@ export function PerformanceView({
   allocation: Allocation;
   profile: Profile;
   profileHref: (p: Profile) => string;
+  /** The user's saved profile (Balanced when none was chosen). */
+  ownProfile: Profile;
+  /** True when the user answered the questionnaire, false when it was skipped or never taken. */
+  profileSet: boolean;
+  profileCanBeSet: boolean;
   concentration: Concentration;
   unvaluedCount: number;
 }) {
@@ -180,8 +188,21 @@ export function PerformanceView({
           </ul>
         )}
         <p className="t-caption mt-4">
-          The bar is what you hold, the tick is the reference for the {profile} profile, and amber means 10 or more points away. This is a
-          preview of a profile; your own will be set from a short questionnaire.
+          The bar is what you hold, the tick is the reference for the {profile} profile, and amber means 10 or more points away.{" "}
+          {profile !== ownProfile
+            ? `You are previewing ${profile}; your profile is ${ownProfile}.`
+            : profileSet
+              ? `${profile} is your profile.`
+              : `${profile} is used because no profile has been set.`}
+          {profileCanBeSet && (
+            <>
+              {" "}
+              <Link href="/analyser/risk-profile" className="font-medium text-primary hover:underline">
+                {profileSet ? "Retake the questions" : "Set your risk profile"}
+              </Link>
+              .
+            </>
+          )}
           {allocation.excludedValue > 0 && (
             <>
               {" "}
