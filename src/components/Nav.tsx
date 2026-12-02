@@ -26,8 +26,7 @@ const analyser: NavLink = { href: "/analyser", label: "Analyser", short: "Analys
 
 const sections: { title: string; links: NavLink[] }[] = [
   { title: "Overview", links: [dashboard] },
-  { title: "Portfolio", links: [holdings, transactions] },
-  { title: "Insights", links: [analyser] },
+  { title: "Portfolio", links: [holdings, analyser, transactions] },
 ];
 
 /** Selling happens from a holding, and the Gains pages sit under the Analyser, so those paths keep their parent tab lit. */
@@ -80,7 +79,7 @@ export function SideNav() {
   );
 }
 
-/** Bottom tab bar for phones and tablets: Home, Holdings, Add, Activity, Analyser. Gains is reached from the Analyser. */
+/** Bottom tab bar for phones and tablets: Home, Holdings, Add, Analyser, Activity. Gains is reached from the Analyser. */
 export function BottomNav() {
   const path = usePathname();
   const { openAdd } = useOverlays();
@@ -111,10 +110,10 @@ export function BottomNav() {
           </button>
         </li>
         <li>
-          <TabLink link={transactions} active={isActive(path, transactions.href)} />
+          <TabLink link={analyser} active={isActive(path, analyser.href)} />
         </li>
         <li>
-          <TabLink link={analyser} active={isActive(path, analyser.href)} />
+          <TabLink link={transactions} active={isActive(path, transactions.href)} />
         </li>
       </ul>
     </nav>

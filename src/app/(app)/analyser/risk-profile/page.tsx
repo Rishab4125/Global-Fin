@@ -80,6 +80,11 @@ export default async function RiskProfilePage({ searchParams }: { searchParams: 
               {formatDate(saved.takenOn)}.
             </p>
           )}
+          {!saved && (
+            <form action={skipRiskProfileAction} className="mb-4">
+              <button className="btn-ghost">Skip for now (use Balanced)</button>
+            </form>
+          )}
           <form action={saveRiskProfileAction} className="space-y-4">
             {QUESTIONS.map((q, i) => (
               <SectionCard key={q.id}>
@@ -100,11 +105,6 @@ export default async function RiskProfilePage({ searchParams }: { searchParams: 
             ))}
             <button className="btn-primary">See my profile</button>
           </form>
-          {!saved && (
-            <form action={skipRiskProfileAction} className="mt-3">
-              <button className="btn-ghost">Skip for now (use Balanced)</button>
-            </form>
-          )}
         </>
       )}
     </div>
