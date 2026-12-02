@@ -39,10 +39,33 @@ export interface PortfolioAsset {
 }
 
 /**
- * XIRR across every asset that can be valued, as a percentage. Left out: real estate (no market price, so its
- * "return" would be whatever was last typed in) and holdings still held with no value. Fully sold assets stay in,
- * because their gains and losses are part of how the portfolio did.
+ * The cash flows behind a portfolio return, and what the holdings are worth today. Left out: real estate (no market
+ * price, so its "return" would be whatever was last typed in) and holdings still held with no value. Fully sold assets
+ * stay in, because their gains and losses are part of how the portfolio did.
  */
+export function portfolioFlows(
+  assets: PortfolioAsset[],
+  lots: Lot[],
+  sales: SaleEvent[],
+  actions: CorporateAction[],
+  valueNow: Map<string, number>,
+  heldIds: Set<string>,
+  today: string,
+): { past: CashFlow[]; finalValue: number } {
+  const past: CashFlow[] = [];
+  let finalValue = 0;
+  for (const a of assets) {
+    if (a.type === "land") continue;
+    const held = heldIds.has(a.id);
+    const v = valueNow.get(a.id) ?? null;
+    if (held && v === null) continue;
+    past.push(...assetFlows(a.id, lots, sales, actions, null, today));
+    if (held && v !== null && v > 0) finalValue += v;
+  }
+  return { past, finalValue };
+}
+
+/** XIRR across every asset that can be valued, as a percentage. See `portfolioFlows` for what is left out. */
 export function portfolioXirr(
   assets: PortfolioAsset[],
   lots: Lot[],
@@ -52,13 +75,6 @@ export function portfolioXirr(
   heldIds: Set<string>,
   today: string,
 ): number | null {
-  const flows: CashFlow[] = [];
-  for (const a of assets) {
-    if (a.type === "land") continue;
-    const held = heldIds.has(a.id);
-    const v = valueNow.get(a.id) ?? null;
-    if (held && v === null) continue;
-    flows.push(...assetFlows(a.id, lots, sales, actions, held ? v : null, today));
-  }
-  return assetXirr(flows);
+  const { past, finalValue } = portfolioFlows(assets, lots, sales, actions, valueNow, heldIds, today);
+  return assetXirr(finalValue > 0 ? [...past, { date: today, amount: finalValue }] : past);
 }

@@ -508,35 +508,47 @@ function analyser(){
  ${body}`}
 const PORT={'3Y':13.1,'5Y':12.2,'All':11.4};
 const BENCH={'Nifty 50':{'1Y':9.8,'3Y':12.4,'5Y':13.0,'All':11.9},'Nifty 500':{'1Y':11.2,'3Y':14.1,'5Y':14.6,'All':12.8},'Nifty Midcap 150':{'1Y':15.6,'3Y':21.3,'5Y':22.4,'All':16.9},'Nifty Smallcap 250':{'1Y':13.1,'3Y':23.8,'5Y':24.5,'All':15.2},'Sensex':{'1Y':9.1,'3Y':11.9,'5Y':12.6,'All':11.5}};
+const PROXY={'Nifty 50':'UTI Nifty 50 Index Fund, Direct Growth','Nifty 500':'Motilal Oswal Nifty 500 Index Fund, Direct Growth','Nifty Midcap 150':'Motilal Oswal Nifty Midcap 150 Index Fund, Direct Growth','Nifty Smallcap 250':'Motilal Oswal Nifty Smallcap 250 Index Fund, Direct Growth','Sensex':'HDFC BSE Sensex Index Fund, Direct Growth'};
 function perf(){
- const L=vis(),nw=sum(L,h=>h.val);const LX=L.filter(h=>h.exp!=='Real estate');const xi=sum(LX,h=>h.xirr*h.val)/(sum(LX,h=>h.val)||1);
- const mine=S.per==='1Y'?xi:PORT[S.per];const bn=BENCH[S.bm][S.per];
+ const L=vis(),nw=sum(L,h=>h.val);
+ const LX=L.filter(h=>h.exp!=='Real estate');
+ /* Your annual return since the first investment, and the same money put in and out of the index fund on the same days. */
+ const xi=sum(LX,h=>h.xirr*h.val)/(sum(LX,h=>h.val)||1);
+ const bn=BENCH[S.bm]['1Y'];
+ const since=LX.flatMap(h=>h.lots.map(l=>l[0])).sort()[0];
+ const gap=xi-bn;
  const byCat=Object.keys(CATCOL).map(c=>{const a=L.filter(h=>h.cat===c);return{n:c,v:sum(a,h=>h.unr),w:sum(a,h=>h.val),inv:sum(a,h=>h.cost),x:sum(a,h=>h.xirr*h.val)/(sum(a,h=>h.val)||1)}}).filter(x=>x.w>0).map(x=>({...x,r:x.v/x.inv*100})).sort((a,b)=>b.r-a.r);
- const contrib=[...L].sort((a,b)=>b.unr-a.unr);const topc=[...contrib.slice(0,3),...contrib.slice(-2)].filter((h,i,a)=>a.indexOf(h)===i);
- const eqs=L.filter(h=>EQ.includes(h.cat)&&h.exp==='Equity').sort((a,b)=>b.val-a.val);
- const top5=sum([...L].sort((a,b)=>b.val-a.val).slice(0,5),h=>h.val)/nw*100;
- const big=[...L].sort((a,b)=>b.val-a.val)[0];
+ const topc=[...L].filter(h=>h.unr>0).sort((a,b)=>b.unr-a.unr).slice(0,3);
+ const botc=[...L].filter(h=>h.unr<0).sort((a,b)=>a.unr-b.unr).slice(0,3);
+ const clist=(arr,empty)=>arr.length?arr.map(h=>`<div class="row" style="padding:9px 0;border-bottom:1px solid var(--line)"><div class="t-strong trunc">${h.name}</div><div style="text-align:right">${amt(sinr(h.unr),'t-strong '+cls(h.unr))}<div class="t-cap ${cls(h.unr)}">${pct(h.unrp)}</div></div></div>`).join(''):`<p class="t-cap">${empty}</p>`;
+ const eqs=LX.filter(h=>EQ.includes(h.cat)&&h.exp==='Equity');
+ const invs=[...LX].sort((a,b)=>b.val-a.val),invTot=sum(invs,h=>h.val);
+ const top5=sum(invs.slice(0,5),h=>h.val)/invTot*100;
+ const big=invs[0];
  const al=alloc();
+ const cap=Math.max(Math.abs(xi),Math.abs(bn),1);
  return `
- <div class="tools" style="margin-bottom:12px">${filterBar()}<div style="margin-left:auto">${seg(['1Y','3Y','5Y','All'],S.per,"set.bind(null,'per')")}</div></div>
- <div class="tools" style="margin-bottom:12px"><label class="t-label" for="bm">Benchmark</label><select class="sm" id="bm" onchange="set('bm',this.value)">${Object.keys(BENCH).map(b=>`<option ${b===S.bm?'selected':''}>${b}</option>`).join('')}</select></div>
- <div class="card hero"><div class="row"><div><p class="t-label">Portfolio XIRR (${S.per})</p><div class="t-hero">${mine.toFixed(1)}%</div></div><span class="badge ${mine>=bn?'g':'l'}">${pct(mine-bn)} vs ${S.bm}</span></div>
-  <div class="bar" style="grid-template-columns:84px 1fr 52px"><span class="t-label">You</span><div class="track"><div class="fill" style="width:${mine/25*100}%"></div></div><span class="t-strong num">${mine.toFixed(1)}%</span></div>
-  <div class="bar" style="grid-template-columns:84px 1fr 52px"><span class="t-label trunc">Benchmark</span><div class="track"><div class="fill mut" style="width:${bn/25*100}%"></div></div><span class="t-strong num">${bn.toFixed(1)}%</span></div>
-  <p class="t-cap">Investments only, property excluded since it has no market price. Money-weighted, so it reflects when you invested. Benchmark excludes dividends.</p></div>
- <div class="g2">
-  <div class="card"><div class="row"><div><h3 class="t-title">Return by category</h3><p class="sub" style="margin:0">Against the money you put in</p></div></div>
+ <div class="card hero"><div class="row" style="align-items:flex-start;flex-wrap:wrap"><div><p class="t-label">Your annual return, since ${dt(since)}</p><div class="t-hero ${cls(xi)}">${pct(xi)}</div></div>
+   <select class="sm" id="bm" aria-label="Compare with" onchange="set('bm',this.value)">${Object.keys(BENCH).map(b=>`<option ${b===S.bm?'selected':''}>${b}</option>`).join('')}</select></div>
+  <p class="t-strong ${cls(gap)}" style="margin-top:12px">${Math.abs(gap).toFixed(1)}% a year ${gap>=0?'ahead of':'behind'} ${S.bm}</p>
+  <div class="bar" style="grid-template-columns:84px 1fr 52px"><span class="t-label">You</span><div class="track"><div class="fill ${xi<0?'neg':''}" style="width:${Math.abs(xi)/cap*100}%"></div></div><span class="t-strong num">${pct(xi)}</span></div>
+  <div class="bar" style="grid-template-columns:84px 1fr 52px"><span class="t-label trunc">${S.bm}</span><div class="track"><div class="fill mut" style="width:${Math.abs(bn)/cap*100}%"></div></div><span class="t-strong num">${pct(bn)}</span></div>
+  <p class="t-cap">Your return counts every purchase, sale and dividend on its date. The comparison puts the same money in and out of ${PROXY[S.bm]} on the same days. Real estate is left out, and so are holdings with no value yet.</p></div>
+ <div class="card"><div class="row"><div><h3 class="t-title">Return by category</h3><p class="sub" style="margin:0">Measured against the money you put in, so a big holding does not hide a weak one.</p></div></div>
    <div style="margin:12px 0">${seg(['Return %','XIRR','₹ Gain'],S.cm,"set.bind(null,'cm')",true)}</div>
    ${catRows(byCat)}
-   <p class="t-cap" style="margin-top:6px">Return % is gain divided by invested. XIRR also accounts for when each rupee went in, so it is the fairer way to compare categories.</p></div>
-  <div class="card"><h3 class="t-title">What drove your gains</h3><p class="sub">Biggest contributors and drags</p>${bars(topc.map(h=>({n:h.name.length>13?h.name.slice(0,12)+'…':h.name,v:h.unr})),Math.max(...topc.map(h=>Math.abs(h.unr))),n=>compact(n))}<p class="t-cap">${topc.map(h=>h.name.split(' ')[0]+' '+pct(h.unrp)).join(' · ')}</p></div>
+   <p class="t-cap" style="margin-top:6px">Return % is the gain on what you hold now. XIRR also counts what you already sold and dividends, and weighs when each rupee went in, so it is the fairer way to compare categories. A dash means it cannot be worked out, such as real estate.</p></div>
+ <div class="g2">
+  <div class="card"><h3 class="t-title">What added most</h3><p class="sub">Biggest gains, in rupees.</p>${clist(topc,'No holding is in profit.')}</div>
+  <div class="card"><h3 class="t-title">What cost most</h3><p class="sub">Biggest losses, in rupees.</p>${clist(botc,'No holding is at a loss.')}</div>
  </div>
- <div class="card"><div class="row"><div><h3 class="t-title">Allocation vs target</h3><p class="sub" style="margin:0">Investments only, real estate excluded</p></div></div>
+ <div class="card"><div class="row"><div><h3 class="t-title">Mix against a reference</h3><p class="sub" style="margin:0">Your investments against an example mix. Real estate and other assets are not counted.</p></div></div>
   <div style="margin:12px 0">${seg(['Conservative','Balanced','Aggressive'],PROFILE,'setProfile',true)}</div>
-  ${al.rows.map(r=>`<div class="bar"><span class="t-label">${r.k}</span><div class="track"><div class="fill ${Math.abs(r.a-r.t)>=10?'alt':''}" style="width:${r.a}%"></div><div class="tick" style="left:${r.t}%"></div></div><span class="t-strong num">${r.a.toFixed(0)}% <span class="t-cap">/${r.t}</span></span></div>`).join('')}
-  <p class="t-cap">Bar is what you hold, tick is the target for your risk profile. Amber means 10+ points away.</p></div>
- <div class="card"><h3 class="t-title">Concentration</h3><p class="sub">How much rides on a few holdings</p>
-  <div class="g3"><div class="kcard"><p class="t-cap">Top 5 share</p><div class="t-kpi">${top5.toFixed(0)}%</div></div><div class="kcard"><p class="t-cap">Largest</p><div class="t-kpi" style="font-size:.9375rem">${big.name.length>10?big.name.slice(0,9)+'…':big.name}</div><p class="t-cap s">${(big.val/nw*100).toFixed(0)}% of total</p></div><div class="kcard"><p class="t-cap">Equity names</p><div class="t-kpi">${eqs.length}</div><p class="t-cap s">stocks + funds</p></div></div></div>
+  ${al.rows.map(r=>`<div class="bar"><span class="t-label">${r.k}</span><div class="track"><div class="fill ${Math.abs(r.a-r.t)>=10?'alt':''}" style="width:${r.a}%"></div><div class="tick" style="left:${r.t}%"></div></div><span class="t-strong num">${r.a.toFixed(0)}% <span class="t-cap">/ ${r.t}</span></span></div>`).join('')}
+  <p class="t-cap">The bar is what you hold, the tick is the reference for the ${PROFILE} profile, and amber means 10 or more points away. This is a preview of a profile; your own will be set from a short questionnaire. ${amt(compact(sum(L.filter(h=>h.exp==='Real estate'),h=>h.val)))} in real estate is not counted.</p></div>
+ <div class="card"><h3 class="t-title">Concentration</h3><p class="sub">How much rides on a few holdings. Real estate is not counted.</p>
+  <div class="g3"><div class="kcard"><p class="t-cap">Top 5 holdings</p><div class="t-kpi">${top5.toFixed(0)}%</div><p class="t-cap s">of your investments</p></div><div class="kcard"><p class="t-cap">Largest holding</p><div class="t-kpi">${(big.val/invTot*100).toFixed(0)}%</div><p class="t-cap s trunc">${big.name}</p></div><div class="kcard"><p class="t-cap">Shares and equity funds</p><div class="t-kpi">${eqs.length}</div><p class="t-cap s">holdings</p></div></div></div>
+ ${visU().length?`<p class="t-cap">${visU().length} ${visU().length===1?'holding has':'holdings have'} no price or value yet and ${visU().length===1?'is':'are'} left out of everything above. Add values on Holdings.</p>`:''}
  `}
 function catRows(rows){
  const m=S.cm,key=m==='Return %'?'r':m==='XIRR'?'x':'v';const mx=Math.max(...rows.map(r=>Math.abs(r[key])),1);

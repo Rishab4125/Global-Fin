@@ -162,11 +162,11 @@ Terminology used everywhere: **Invested** = sum of lot cost (buys + fees). **Val
 Four segments in one row: **Performance · Tax · Costs · Ideas** (with a count badge on Ideas). The segment stays when switching tabs and back within a session.
 
 #### 5.3.1 Performance
-Filters: category and platform; period 1Y / 3Y / 5Y / All; benchmark dropdown.
+**As built (slice B):** the benchmark dropdown, a **Return by category** toggle (Return %, XIRR, Gain), what added and cost most, the mix against a reference profile (a preview, not saved until the risk questionnaire ships), and concentration. **Not built yet:** category and platform filters, and the 1Y / 3Y / 5Y windows. A window needs the portfolio's value on the start date, and the app does not store historical prices, so the return is shown **since the first investment**, with that date on screen.
 
 | Block | What it shows | Notes |
 |---|---|---|
-| Portfolio XIRR vs benchmark | XIRR for the period, the benchmark's return, gap in points | Excludes real estate. **Benchmark dropdown, default Nifty 50**; options Nifty 50, Nifty 500, Nifty Midcap 150, Nifty Smallcap 250, Sensex. The choice is remembered per user. v1 uses price indices, so the caption reads "Benchmark excludes dividends" |
+| Your return vs benchmark | Your XIRR since the first investment, and what the **same money, put in and taken out on the same days, would have earned in the benchmark**, with the gap in points | Excludes real estate and holdings with no value. **Dropdown, default Nifty 50**: Nifty 50, Nifty 500, Nifty Midcap 150, Nifty Smallcap 250, Sensex. The benchmark is a Direct Growth index fund's NAV history, which reinvests dividends and costs about 0.2% a year. If that fund is younger than the first investment, the card says so instead of showing a number |
 | **Return by category** | One row per category with a metric toggle: **Return %** (default), **XIRR**, **₹ Gain**. Under each bar: "₹ invested → ₹ now · ₹ gain · % · XIRR" | Ranked by the chosen metric. Compares categories fairly because it is measured against money invested, not profit alone |
 | What drove your gains | Biggest contributors and drags in ₹, with each holding's return % beneath | Top 3 and bottom 2 |
 | Allocation vs target | Equity, Debt, Gold, Crypto actual vs target, for Conservative, Balanced or Aggressive. Real estate excluded | Amber when 10 or more points from target |
@@ -321,7 +321,7 @@ Score out of 20: **up to 10 Conservative, 11 to 15 Balanced, 16 and above Aggres
 | Stocks and ETFs | Official end-of-day files (NSE and BSE bhavcopy) | Daily, after close | Close price only, labelled "Close, 27 Oct". Delayed by design; no live quotes |
 | Connected Zerodha users | Kite last price | On sync | Only that user's own holdings; never shared or stored for others |
 | FD, RD, bonds without prices, gold, property, PPF | Manual value | User-entered | Dated, stale after 90 days |
-| Benchmark (Nifty 50) | Daily index value | Daily | For XIRR comparison |
+| Benchmarks | Daily NAV history of one Direct Growth index fund per benchmark (UTI Nifty 50, Motilal Oswal Nifty 500, Midcap 150 and Smallcap 250, HDFC BSE Sensex), from the free mfapi.in service, kept six hours | On view | Nifty 50 and Sensex go back to 2013; the Motilal Oswal funds start 11 Sep 2019 |
 
 Paid vendors were researched as an alternative (Kite Connect is ₹500 a month per app; other vendors do not publish prices and generally license data for one user's own use, with a separate exchange licence for redistribution). Not adopted for v1. Revisit if free feeds prove unreliable.
 
@@ -341,7 +341,7 @@ Paid vendors were researched as an alternative (Kite Connect is ₹500 a month p
 | XIRR | Rate r where Σ cashflow_i ÷ (1+r)^((date_i − date_0)/365) = 0. Outflows are buys (including fees), inflows are sales, dividends and interest, and the final inflow is the current value. Solved numerically; if it does not converge, show "—" |
 | Category XIRR | Same formula on the cash flows of that category |
 | Portfolio XIRR | All cash flows excluding real estate |
-| Benchmark return | Index value change over the period, annualised for 3Y and longer |
+| Benchmark return | The same cash flows as your own, each invested in or sold from the index fund at that day's NAV; the end value is the units still held at today's NAV; then XIRR. Shown only when the fund's history covers the first flow and there are at least 90 days |
 | Fees % of turnover | Fees ÷ (buy value + sell value) |
 | Expense-ratio drag | Value × (Regular − Direct expense ratio) |
 | Net worth | Σ Value across all holdings, including real estate |

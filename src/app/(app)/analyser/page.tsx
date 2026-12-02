@@ -10,19 +10,25 @@ import { financialYear, todayIso } from "@/domain/dates";
 import type { GainEvent } from "@/domain/gains";
 import { fyOptions } from "@/domain/period";
 import { requireUser } from "@/features/auth/session";
+import { buildAllocation, profileOf, type Profile } from "@/features/analyser/allocation";
+import { benchmarkById, benchmarkXirr } from "@/features/analyser/benchmarks";
+import { loadBenchmarkSeries } from "@/features/analyser/benchmarkLoad";
 import { IdeaCard } from "@/features/analyser/IdeaCard";
 import { buildTaxIdeas } from "@/features/analyser/ideas";
 import { loadIdeaStatuses } from "@/features/analyser/load";
+import { categoryRows, concentration, contributors } from "@/features/analyser/performance";
+import { PerformanceView, type Metric } from "@/features/analyser/PerformanceView";
 import { buildPositions } from "@/features/analyser/positions";
 import { applyStatuses } from "@/features/analyser/status";
 import { fyTax, simulatedSales, taxChangeIfSold } from "@/features/analyser/tax";
 import { loadPortfolio } from "@/features/portfolio/data";
+import { assetXirr, portfolioFlows } from "@/features/portfolio/returns";
 import { loadValuations } from "@/features/prices/load";
 import { formatDate, formatINRWhole, gainClass } from "@/lib/format";
 
 export const metadata = { title: "Analyser" };
 
-type Query = { seg?: string; fy?: string; hidden?: string };
+type Query = { seg?: string; fy?: string; hidden?: string; bm?: string; profile?: string; cm?: string };
 
 export default async function AnalyserPage({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
@@ -39,7 +45,7 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
   const earliest = [...pf.lots.map((l) => l.buyDate), ...events.map((e) => e.date)].sort()[0] ?? null;
   const fys = fyOptions(earliest, today);
   const fy = fys.includes(query.fy ?? "") ? (query.fy as string) : currentFy;
-  const seg = query.seg === "ideas" ? "ideas" : "tax";
+  const seg = query.seg === "ideas" ? "ideas" : query.seg === "tax" ? "tax" : "performance";
 
   const current = fyTax(pf.rows, currentFy);
   const all = buildTaxIdeas({ positions, lots: pf.lots, sold: pf.sold, unitsNow: factor, events, slabRate: pf.slabRate, today, fy: current });
@@ -48,9 +54,46 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
 
   const empty = pf.lots.length === 0 && events.length === 0;
 
+  // Performance: only worked out (and the benchmark only fetched) when that view is open.
+  let performance: React.ReactNode = null;
+  if (seg === "performance" && !empty) {
+    const valueNow = new Map(positions.filter((p) => p.value !== null).map((p) => [p.assetId, p.value as number]));
+    const heldIds = new Set(positions.map((p) => p.assetId));
+    const { past, finalValue } = portfolioFlows(pf.assets, pf.lots, pf.saleEvents, pf.actions, valueNow, heldIds, today);
+    const benchmark = benchmarkById(query.bm);
+    const series = await loadBenchmarkSeries(benchmark.code);
+    const metric: Metric = query.cm === "xirr" ? "xirr" : query.cm === "gain" ? "gain" : "return";
+    const profile = profileOf(query.profile);
+    const link = (over: Record<string, string | undefined>) => {
+      const params = new URLSearchParams();
+      for (const [k, v] of Object.entries({ bm: query.bm, profile: query.profile, cm: query.cm, ...over })) if (v) params.set(k, v);
+      const qs = params.toString();
+      return `/analyser${qs ? `?${qs}` : ""}`;
+    };
+    const contrib = contributors(positions);
+    performance = (
+      <PerformanceView
+        yourXirr={assetXirr(finalValue > 0 ? [...past, { date: today, amount: finalValue }] : past)}
+        since={past.map((f) => f.date).sort()[0] ?? null}
+        bench={series ? benchmarkXirr(past, series, today) : { kind: "unavailable" }}
+        benchmark={benchmark}
+        rows={categoryRows(positions, pf.assets, pf.lots, pf.saleEvents, pf.actions, today)}
+        metric={metric}
+        metricHref={(m) => link({ cm: m === "return" ? undefined : m })}
+        top={contrib.top}
+        bottom={contrib.bottom}
+        allocation={buildAllocation(positions, profile)}
+        profile={profile}
+        profileHref={(p: Profile) => link({ profile: p === "Balanced" ? undefined : p })}
+        concentration={concentration(positions)}
+        unvaluedCount={positions.filter((p) => p.value === null).length}
+      />
+    );
+  }
+
   return (
     <div>
-      <PageHeader title="Analyser" description="What your tax looks like today, and ideas to lower it." actions={<HideAmountsButton />} />
+      <PageHeader title="Analyser" description="How your investments are doing, what your tax looks like, and ideas to lower it." actions={<HideAmountsButton />} />
 
       {empty ? (
         <SectionCard>
@@ -70,11 +113,14 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
           <SegmentLinks
             label="Analyser sections"
             items={[
-              { href: "/analyser", label: "Tax", active: seg === "tax" },
+              { href: "/analyser", label: "Performance", active: seg === "performance" },
+              { href: "/analyser?seg=tax", label: "Tax", active: seg === "tax" },
               { href: "/analyser?seg=ideas", label: shown.length ? `Ideas (${shown.length})` : "Ideas", active: seg === "ideas" },
             ]}
           />
-          {seg === "tax" ? (
+          {seg === "performance" ? (
+            performance
+          ) : seg === "tax" ? (
             <TaxView
               t={fyTax(pf.rows, fy)}
               fys={fys}
