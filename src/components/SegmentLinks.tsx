@@ -18,6 +18,7 @@ export function SegmentLinks({
           <Link
             key={i.href}
             href={i.href}
+            scroll={false}
             aria-current={i.active ? "page" : undefined}
             className={`whitespace-nowrap rounded-md px-3 py-1.5 text-[0.8125rem] font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-primary/40 ${
               i.active ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"

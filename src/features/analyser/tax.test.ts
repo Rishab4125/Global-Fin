@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Lot } from "../../domain/fifo";
-import type { SaleEvent } from "../../domain/gains";
+import type { RealisedRow, SaleEvent } from "../../domain/gains";
 import { computeRealised } from "../../domain/gains";
 import { buildPositions } from "./positions";
-import { fyTax, simulatedSales, taxChangeIfSold } from "./tax";
+import { fyTax, simulatedSales, taxChangeIfSold, topTaxEvents } from "./tax";
 
 const TODAY = "2026-12-02"; // FY 2026-27
 const lot = (id: string, assetId: string, buyDate: string, qty: number, unitPrice: number): Lot => ({ id, assetId, buyDate, qty, unitPrice, fees: 0, u: 1 });
@@ -61,5 +61,29 @@ describe("taxChangeIfSold", () => {
     const two = [...lots, lot("l2", "b", "2023-01-01", 10, 100)];
     const ps = buildPositions(A, two, none, none, new Map([["a", price(400)], ["b", price(400)]]), TODAY);
     expect(simulatedSales(ps, two, none, none, TODAY, new Set(["b"])).map((e) => e.assetId)).toEqual(["b"]);
+  });
+});
+
+describe("topTaxEvents", () => {
+  const row = (id: string, gain: number, tax: number) => ({ id, gain, tax }) as unknown as RealisedRow;
+  const rows = [row("a", 100, 10), row("b", 500, 50), row("c", -300, 0), row("d", 500, 20), row("e", -900, 0), row("f", 0, 0), row("g", 50, 50)];
+
+  it("gains: most tax first, then biggest gain, limited, zero excluded", () => {
+    const { shown, total } = topTaxEvents(rows, "gain", 3);
+    expect(shown.map((r) => r.id)).toEqual(["b", "g", "d"]);
+    expect(total).toBe(4);
+  });
+
+  it("losses: biggest loss first", () => {
+    const { shown, total } = topTaxEvents(rows, "loss", 5);
+    expect(shown.map((r) => r.id)).toEqual(["e", "c"]);
+    expect(total).toBe(2);
+  });
+
+  it("is empty when nothing qualifies and does not change the input", () => {
+    expect(topTaxEvents([], "gain", 5)).toEqual({ shown: [], total: 0 });
+    const copy = [...rows];
+    topTaxEvents(rows, "gain", 5);
+    expect(rows).toEqual(copy);
   });
 });

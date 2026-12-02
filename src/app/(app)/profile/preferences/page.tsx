@@ -37,6 +37,9 @@ export default async function PreferencesPage() {
                 <span className="text-muted">Not set yet. Balanced is used.</span>
               )}
             </p>
+            <p className="t-caption mt-2">
+              Invests in: {saved && saved.buckets.length < 4 ? saved.buckets.join(", ").toLowerCase() : "stocks and funds, debt, gold and crypto (all)"}
+            </p>
             <Link href="/analyser/risk-profile" className="btn-ghost mt-3 inline-flex">
               {saved?.method === "questionnaire" ? "Retake" : "Answer the questions"}
             </Link>

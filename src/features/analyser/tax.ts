@@ -97,3 +97,15 @@ export function taxChangeIfSold(events: GainEvent[], lots: Lot[], slabRate: numb
   const after = taxIn(computeRealised([...events, ...sim], lots, slabRate), fy);
   return round2(after - before);
 }
+
+export type TaxEventKind = "gain" | "loss";
+
+/**
+ * The biggest tax events of a year. "gain": events that made money (including dividends and other income), the most tax
+ * first, then the biggest gain. "loss": events that lost money, the biggest loss first. Also returns how many exist.
+ */
+export function topTaxEvents(rows: RealisedRow[], kind: TaxEventKind, n: number): { shown: RealisedRow[]; total: number } {
+  const pool = rows.filter((r) => (kind === "gain" ? r.gain > 0 : r.gain < 0));
+  const sorted = [...pool].sort((a, b) => (kind === "gain" ? b.tax - a.tax || b.gain - a.gain : a.gain - b.gain));
+  return { shown: sorted.slice(0, n), total: pool.length };
+}

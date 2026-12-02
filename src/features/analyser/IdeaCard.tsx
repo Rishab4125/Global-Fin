@@ -1,4 +1,5 @@
 import { BellOff, Check, Clock, ShieldCheck, TrendingDown, X, type LucideIcon } from "lucide-react";
+import { InfoHead } from "@/components/InfoHead";
 import { Amount } from "@/components/Amount";
 import { formatDate, formatINRWhole } from "@/lib/format";
 import { setIdeaStatusAction } from "./actions";
@@ -25,7 +26,7 @@ export function IdeaCard({ idea, hidden }: { idea: Idea; hidden?: { status: Idea
         </span>
         <div className="min-w-0">
           <span className={k.badge}>{k.label}</span>
-          <h3 className="t-title mt-1 [overflow-wrap:anywhere]">{idea.title}</h3>
+          <InfoHead heading={<h3 className="t-title mt-1 [overflow-wrap:anywhere]">{idea.title}</h3>} info={idea.why} />
         </div>
       </div>
 
@@ -35,8 +36,6 @@ export function IdeaCard({ idea, hidden }: { idea: Idea; hidden?: { status: Idea
           <Amount>{formatINRWhole(idea.impact)}</Amount> <span className="t-caption">{idea.impactNote}</span>
         </span>
       </div>
-
-      <p className="t-body mt-3 text-muted [overflow-wrap:anywhere]">{idea.why}</p>
 
       <details className="mt-3">
         <summary className="cursor-pointer text-sm font-medium text-primary outline-none focus-visible:underline">See the working</summary>

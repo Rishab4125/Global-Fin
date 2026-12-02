@@ -2,6 +2,7 @@ import { ChartLine, Lightbulb } from "lucide-react";
 import Link from "next/link";
 import { Amount } from "@/components/Amount";
 import { HideAmountsButton } from "@/components/HideAmountsButton";
+import { InfoHead } from "@/components/InfoHead";
 import { ParamSelect } from "@/components/ParamSelect";
 import { SegmentLinks } from "@/components/SegmentLinks";
 import { EmptyState, Kpi, PageHeader, SectionCard } from "@/components/ui";
@@ -11,7 +12,7 @@ import type { GainEvent } from "@/domain/gains";
 import { fyOptions } from "@/domain/period";
 import { requireUser } from "@/features/auth/session";
 import { redirect } from "next/navigation";
-import { DEFAULT_PROFILE, buildAllocation, profileOf, type Profile } from "@/features/analyser/allocation";
+import { BUCKETS, DEFAULT_PROFILE, buildAllocation, profileOf, type Profile } from "@/features/analyser/allocation";
 import { loadRiskProfile } from "@/features/analyser/riskLoad";
 import { benchmarkById, benchmarkXirr } from "@/features/analyser/benchmarks";
 import { costsFor, earlySaleTax } from "@/features/analyser/costs";
@@ -24,7 +25,7 @@ import { categoryRows, concentration, contributors } from "@/features/analyser/p
 import { PerformanceView, type Metric } from "@/features/analyser/PerformanceView";
 import { buildPositions } from "@/features/analyser/positions";
 import { applyStatuses } from "@/features/analyser/status";
-import { fyTax, simulatedSales, taxChangeIfSold } from "@/features/analyser/tax";
+import { fyTax, simulatedSales, taxChangeIfSold, topTaxEvents, type TaxEventKind } from "@/features/analyser/tax";
 import { loadPortfolio } from "@/features/portfolio/data";
 import { assetXirr, portfolioFlows } from "@/features/portfolio/returns";
 import { loadValuations } from "@/features/prices/load";
@@ -32,7 +33,7 @@ import { formatDate, formatINRWhole, gainClass } from "@/lib/format";
 
 export const metadata = { title: "Analyser" };
 
-type Query = { seg?: string; fy?: string; hidden?: string; bm?: string; profile?: string; cm?: string };
+type Query = { seg?: string; fy?: string; hidden?: string; bm?: string; profile?: string; cm?: string; te?: string };
 
 export default async function AnalyserPage({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
@@ -72,6 +73,7 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
     const series = await loadBenchmarkSeries(benchmark.code);
     const metric: Metric = query.cm === "xirr" ? "xirr" : query.cm === "gain" ? "gain" : "return";
     // The saved profile is the default; ?profile= only previews another one.
+    const buckets = risk.kind === "saved" ? risk.saved.buckets : [...BUCKETS];
     const ownProfile = risk.kind === "saved" ? risk.saved.profile : DEFAULT_PROFILE;
     const profile = query.profile ? profileOf(query.profile) : ownProfile;
     const link = (over: Record<string, string | undefined>) => {
@@ -92,10 +94,11 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
         metricHref={(m) => link({ cm: m === "return" ? undefined : m })}
         top={contrib.top}
         bottom={contrib.bottom}
-        allocation={buildAllocation(positions, profile)}
+        allocation={buildAllocation(positions, profile, buckets)}
         profile={profile}
         profileHref={(p: Profile) => link({ profile: p === ownProfile ? undefined : p })}
         ownProfile={ownProfile}
+        buckets={buckets}
         profileSet={risk.kind === "saved" && risk.saved.method === "questionnaire"}
         profileCanBeSet={risk.kind !== "unavailable"}
         concentration={concentration(positions)}
@@ -154,6 +157,7 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
               ifSold={taxChangeIfSold(events, pf.lots, pf.slabRate, simulatedSales(positions, pf.lots, pf.sold, factor, today), today)}
               valued={positions.filter((p) => p.price !== null).length}
               held={positions.length}
+              eventKind={query.te === "loss" ? "loss" : "gain"}
               losses={positions.filter((p) => p.gain !== null && p.gain < -1).sort((a, b) => (a.gain ?? 0) - (b.gain ?? 0)).slice(0, 5)}
             />
           ) : (
@@ -161,13 +165,15 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
               <section className="card">
                 {shown.length > 0 ? (
                   <>
-                    <p className="t-label">Ideas could save up to</p>
+                    <InfoHead
+                      heading={<p className="t-label">Ideas could save up to</p>}
+                      info={`From your own records and today's prices, for FY ${currentFy}. Some ideas overlap, so the total is a ceiling. Each one shows its working.`}
+                    />
                     <p className="t-hero mt-1 text-gain">
                       <Amount>{formatINRWhole(saving)}</Amount>
                     </p>
                     <p className="t-caption mt-2">
-                      Across {shown.length} {shown.length === 1 ? "idea" : "ideas"} for FY {currentFy}, from your own records and today&apos;s
-                      prices. Some ideas overlap, so the total is a ceiling. Each one shows its working.
+                      Across {shown.length} {shown.length === 1 ? "idea" : "ideas"} for FY {currentFy}.
                     </p>
                   </>
                 ) : (
@@ -194,12 +200,12 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
                     {hidden.map((h) => (
                       <IdeaCard key={h.idea.key} idea={h.idea} hidden={{ status: h.status, snoozedUntil: h.snoozedUntil }} />
                     ))}
-                    <Link href="/analyser?seg=ideas" className="text-sm font-medium text-primary hover:underline">
+                    <Link href="/analyser?seg=ideas" scroll={false} className="text-sm font-medium text-primary hover:underline">
                       Hide these again
                     </Link>
                   </>
                 ) : (
-                  <Link href="/analyser?seg=ideas&hidden=1" className="text-sm font-medium text-primary hover:underline">
+                  <Link href="/analyser?seg=ideas&hidden=1" scroll={false} className="text-sm font-medium text-primary hover:underline">
                     Show {hidden.length} set aside
                   </Link>
                 ))}
@@ -215,6 +221,13 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
   );
 }
 
+const eventsHref = (fy: string, currentFy: string, kind: TaxEventKind) => {
+  const params = new URLSearchParams({ seg: "tax" });
+  if (fy !== currentFy) params.set("fy", fy);
+  if (kind === "loss") params.set("te", "loss");
+  return `/analyser?${params.toString()}`;
+};
+
 function TaxView({
   t,
   fys,
@@ -223,6 +236,7 @@ function TaxView({
   ifSold,
   valued,
   held,
+  eventKind,
   losses,
 }: {
   t: ReturnType<typeof fyTax>;
@@ -232,8 +246,12 @@ function TaxView({
   ifSold: number;
   valued: number;
   held: number;
+  eventKind: TaxEventKind;
   losses: { assetId: string; name: string; gain: number | null }[];
 }) {
+  const events = topTaxEvents(t.rows, eventKind, 5);
+  const gains = topTaxEvents(t.rows, "gain", 0);
+  const losing = topTaxEvents(t.rows, "loss", 0);
   const usedPct = t.exemptionTotal > 0 ? Math.min(100, (t.exemptionUsed / t.exemptionTotal) * 100) : 0;
   return (
     <div className="space-y-4">
@@ -248,11 +266,13 @@ function TaxView({
       </div>
 
       <section className="card">
-        <p className="t-label">Estimated tax, FY {t.fy}</p>
+        <InfoHead
+          heading={<p className="t-label">Estimated tax, FY {t.fy}</p>}
+          info="Includes 4% cess. Surcharge, indexation and loss carry-forward are not modelled."
+        />
         <p className="t-hero mt-1">
           <Amount>{formatINRWhole(t.tax)}</Amount>
         </p>
-        <p className="t-caption mt-2">Includes 4% cess. Surcharge, indexation and loss carry-forward are not modelled.</p>
       </section>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
@@ -262,7 +282,7 @@ function TaxView({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <SectionCard title="Tax-free limit on long-term gains" description="Shares and equity funds, each financial year. Unused limit does not carry over.">
+        <SectionCard title="Tax-free limit on long-term gains" info="Shares and equity funds, each financial year. Unused limit does not carry over.">
           <div className="flex items-baseline justify-between gap-3">
             <span className="t-body-strong num">
               <Amount>{formatINRWhole(t.exemptionUsed)}</Amount> used
@@ -276,30 +296,46 @@ function TaxView({
           </div>
           {fy === currentFy && t.exemptionLeft > 0 && (
             <p className="t-caption mt-3">
-              <Link href="/analyser?seg=ideas" className="font-medium text-primary hover:underline">
+              <Link href="/analyser?seg=ideas" scroll={false} className="font-medium text-primary hover:underline">
                 See how this can be used
               </Link>
             </p>
           )}
         </SectionCard>
 
-        <SectionCard title="If you sold everything today" description="Extra tax this year on the gains you have not booked yet.">
+        <SectionCard
+          title="If you sold everything today"
+          info="Extra tax this year on the gains you have not booked yet. Uses today's prices and your realised sales this year, so the exemption and losses are counted."
+        >
           <p className="t-kpi num">
             <Amount>{formatINRWhole(ifSold)}</Amount>
           </p>
           <p className="t-caption mt-2">
-            Uses today&apos;s prices and your realised sales this year, so the exemption and losses are counted. {valued} of {held}{" "}
-            {held === 1 ? "holding" : "holdings"} have a price or value.
+            {valued} of {held} {held === 1 ? "holding has" : "holdings have"} a price or value.
           </p>
         </SectionCard>
       </div>
 
-      <SectionCard title="Tax events" description={`What was taxed in FY ${t.fy}. Sales, dividends and misc entries.`} flush>
-        {t.rows.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-muted">Nothing realised in this year.</p>
+      <SectionCard
+        title="Tax events"
+        info={`The five biggest in FY ${t.fy}: the most tax first under Gains, the biggest loss first under Losses. Sales, dividends and misc entries.`}
+        flush
+      >
+        <div className="px-4 pt-3 sm:px-5">
+          <SegmentLinks
+            label="Tax events"
+            className="mb-1"
+            items={[
+              { href: eventsHref(fy, currentFy, "gain"), label: `Gains (${gains.total})`, active: eventKind === "gain" },
+              { href: eventsHref(fy, currentFy, "loss"), label: `Losses (${losing.total})`, active: eventKind === "loss" },
+            ]}
+          />
+        </div>
+        {events.shown.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-muted">{eventKind === "gain" ? "No gains realised in this year." : "No losses realised in this year."}</p>
         ) : (
           <ul className="divide-y divide-line">
-            {t.rows.map((r) => (
+            {events.shown.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
                 <span className="min-w-0">
                   <span className="t-body-strong block truncate">{r.label}</span>
@@ -319,7 +355,10 @@ function TaxView({
             ))}
           </ul>
         )}
-        <div className="border-t border-line px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 sm:px-5">
+          <span className="t-caption">
+            {events.total > events.shown.length ? `Showing ${events.shown.length} of ${events.total}` : `${events.total} in total`}
+          </span>
           <Link href="/gains" className="text-sm font-medium text-primary hover:underline">
             Every sale, misc entry and export: Gains
           </Link>
@@ -327,7 +366,7 @@ function TaxView({
       </SectionCard>
 
       {losses.length > 0 && (
-        <SectionCard title="Losses you hold" description="Unrealised losses. Selling one in a year with gains can lower that year's tax." flush>
+        <SectionCard title="Losses you hold" info="Unrealised losses. Selling one in a year with gains can lower that year's tax." flush>
           <ul className="divide-y divide-line">
             {losses.map((p) => (
               <li key={p.assetId} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">

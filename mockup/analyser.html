@@ -59,6 +59,7 @@ main{max-width:1152px;margin:0 auto;padding:16px 16px calc(6rem + env(safe-area-
 .btn:hover{background:var(--primary-strong)}.btn.ghost{background:var(--surface);color:var(--ink);border-color:var(--line)}.btn.ghost:hover{background:var(--surface2)}
 .btn.sm{height:34px;padding:0 12px;font-size:.8125rem}.btn.text{background:none;color:var(--muted);padding:0 8px;border:0}.btn.text:hover{background:var(--surface2)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px;min-width:0}
+.ihead{display:flex;align-items:center;gap:2px;min-width:0}.ihead .ib{width:32px;height:32px;margin:-6px 0;border:0;background:none;color:var(--muted);border-radius:50%;display:grid;place-items:center;cursor:pointer;flex:none}.ihead .ib:hover,.ihead .ib.on{color:var(--primary)}.itext{color:var(--muted);font-size:.8125rem;margin:6px 0 10px;line-height:1.45}.chk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.chk label{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.8125rem;cursor:pointer}.chk label.on{border-color:var(--primary);background:var(--soft)}@media(max-width:520px){.chk{grid-template-columns:1fr}}
 .card h3{margin-bottom:2px}.card .sub{color:var(--muted);font-size:.8125rem;margin-bottom:12px}
 .card.hero{background:linear-gradient(160deg,var(--soft),var(--surface) 70%);border-color:color-mix(in srgb,var(--primary) 30%,var(--line))}
 .badge{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 8px;font-size:.75rem;font-weight:500;background:var(--surface2);color:var(--muted);white-space:nowrap}
@@ -340,8 +341,15 @@ const live=()=>buildRecs().filter(r=>!R.dis[r.id]&&!R.snz[r.id]);
 /* allocation of the liquid (investable) portfolio */
 let PROFILE='Balanced';
 const TARGETS={Conservative:{Equity:25,Debt:60,Gold:15,Crypto:0},Balanced:{Equity:50,Debt:30,Gold:15,Crypto:5},Aggressive:{Equity:70,Debt:15,Gold:10,Crypto:5}};
-function alloc(){const L=H.filter(h=>h.exp!=='Real estate');const tot=sum(L,h=>h.val);
- return{tot,rows:['Equity','Debt','Gold','Crypto'].map(k=>({k,a:sum(L.filter(h=>h.exp===k),h=>h.val)/tot*100,t:TARGETS[PROFILE][k]}))}}
+const INV=['Equity','Debt','Gold','Crypto'],INVL={Equity:'Stocks, ETFs and equity funds',Debt:'Debt (FDs, bonds, debt funds)',Gold:'Gold',Crypto:'Crypto'};
+const INV_ALL=()=>INV.every(k=>S.inv[k]);
+function toggleInv(k){const on=INV.filter(x=>S.inv[x]);if(S.inv[k]&&on.length===1){toast('Tick at least one kind of investment');render(true);return}S.inv[k]=!S.inv[k];render(true)}
+/* The profile's mix limited to what the user invests in, scaled to 100 (largest remainders take the spare points). */
+function scaled(){const on=INV.filter(k=>S.inv[k]);const base=TARGETS[PROFILE];const sm=on.reduce((a,k)=>a+base[k],0);
+ const raw={};on.forEach(k=>raw[k]=sm>0?base[k]/sm*100:100/on.length);const out={Equity:0,Debt:0,Gold:0,Crypto:0};on.forEach(k=>out[k]=Math.floor(raw[k]));
+ let left=100-on.reduce((a,k)=>a+out[k],0);const ord=[...on].sort((a,b)=>(raw[b]%1)-(raw[a]%1));for(let i=0;left>0;i=(i+1)%ord.length,left--)out[ord[i]]++;return out}
+function alloc(){const L=H.filter(h=>h.exp!=='Real estate');const tot=sum(L,h=>h.val);const T=scaled();
+ return{tot,rows:INV.map(k=>({k,a:sum(L.filter(h=>h.exp===k),h=>h.val)/tot*100,t:T[k]}))}}
 
 /* activity feed (mock) */
 const ACT=[
@@ -362,7 +370,7 @@ const ATYPES=['All','Buy','Sell','Dividend','Interest','Bonus','Split','Maturity
 const AICON={Buy:['down','g'],Sell:['up','l'],Dividend:['coin','w'],Interest:['coin','w'],Bonus:['gift','g'],Split:['split',''],Maturity:['cal','g'],'Value update':['edit',''],Import:['upload','']};
 
 /* ---------- state + nav ---------- */
-const S={route:'home',bm:'Nifty 50',cm:'Return %',seg:'Performance',per:'1Y',mix:'Category',fy:CURFY,hq:'',hsort:'val',hterm:'All',atype:'All',asrc:'All',aq:'',open:{},rexp:{}};
+const S={inv:{Equity:true,Debt:true,Gold:true,Crypto:true},te:'Gains',route:'home',bm:'Nifty 50',cm:'Return %',seg:'Performance',per:'1Y',mix:'Category',fy:CURFY,hq:'',hsort:'val',hterm:'All',atype:'All',asrc:'All',aq:'',open:{},rexp:{}};
 const NAV=[{id:'home',l:'Home',i:'home'},{id:'holdings',l:'Holdings',i:'brief'},{id:'analyser',l:'Analyser',i:'chart',star:1},{id:'activity',l:'Activity',i:'swap'}];
 function nav(){
  const b=n=>`<li><button class="${S.route===n.id?'on':''} ${n.star?'star':''}" onclick="go('${n.id}')"><span class="pill">${ico(n.i)}</span>${n.l}</button></li>`;
@@ -380,6 +388,15 @@ function openProfile(){const dark=document.documentElement.classList.contains('d
  `<div class="div"></div><button class="menuitem" onclick="theme();openProfile()"><span class="ic">${ico('moon',18)}</span><span style="flex:1"><span class="t-strong" style="display:block">Appearance</span><span class="t-cap">${dark?'Dark':'Light'} mode · tap to switch</span></span></button><button class="menuitem" onclick="closeAll();toast('Signed out (mock)')"><span class="ic" style="background:var(--surface2);color:var(--muted)">${ico('x',18)}</span><span class="t-strong">Sign out</span></button>`)}
 function eye(){document.body.classList.toggle('hidden');nav()}
 /* mask rupee figures that sit in plain text (titles, explanations) so Hide covers them too */
+function tipToggle(b){const t=b.closest('.ihead').nextElementSibling;const open=t.hidden;t.hidden=!open;b.classList.toggle('on',open);b.setAttribute('aria-expanded',open)}
+/* Long explanations (.sub under a title, or a caption marked .ix) move behind an (i) button next to the card's heading. */
+function infoify(root){root.querySelectorAll('.card').forEach(c=>{
+ const texts=[...c.querySelectorAll('p.sub,p.ix')];if(!texts.length)return;
+ const head=c.querySelector('h3,.t-label');if(!head)return;
+ const html=texts.map(t=>t.innerHTML).join(' ');texts.forEach(t=>t.remove());
+ const wrap=document.createElement('div');wrap.className='ihead';head.replaceWith(wrap);wrap.appendChild(head);
+ wrap.insertAdjacentHTML('beforeend','<button class="ib" aria-expanded="false" aria-label="Show explanation" onclick="tipToggle(this)">'+ico('info',15)+'</button>');
+ wrap.insertAdjacentHTML('afterend','<div class="itext" hidden>'+html+'</div>')})}
 function maskText(root){const w=document.createDocumentFragment&&document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const hits=[];let n;
  while(n=w.nextNode()){if(n.parentElement.closest('.amt,script,style,select,option,input'))continue;if(/₹\d/.test(n.nodeValue))hits.push(n)}
  hits.forEach(t=>{const f=document.createElement('span');f.innerHTML=t.nodeValue.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/([−+]?₹[\d,.]+(?:\s?(?:L|Cr))?)/g,'<span class="amt">$1</span>');t.replaceWith(...f.childNodes)})}
@@ -388,7 +405,7 @@ function openSheet(html){const s=document.getElementById('sheet');s.innerHTML='<
 function closeAll(){document.getElementById('sheet').classList.remove('open');document.getElementById('scrim').classList.remove('open')}
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
 addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
-const set=(k,v)=>{S[k]=v;render()};
+const set=(k,v)=>{S[k]=v;render(true)};
 const seg=(opts,cur,fn,full)=>`<div class="seg ${full?'full':''}">${opts.map(o=>`<button class="${o===cur?'on':''}" onclick="${fn}('${o}')">${o}</button>`).join('')}</div>`;
 
 /* ---------- shared pieces ---------- */
@@ -533,19 +550,22 @@ function perf(){
   <p class="t-strong ${cls(gap)}" style="margin-top:12px">${Math.abs(gap).toFixed(1)}% a year ${gap>=0?'ahead of':'behind'} ${S.bm}</p>
   <div class="bar" style="grid-template-columns:84px 1fr 52px"><span class="t-label">You</span><div class="track"><div class="fill ${xi<0?'neg':''}" style="width:${Math.abs(xi)/cap*100}%"></div></div><span class="t-strong num">${pct(xi)}</span></div>
   <div class="bar" style="grid-template-columns:84px 1fr 52px"><span class="t-label trunc">${S.bm}</span><div class="track"><div class="fill mut" style="width:${Math.abs(bn)/cap*100}%"></div></div><span class="t-strong num">${pct(bn)}</span></div>
-  <p class="t-cap">Your return counts every purchase, sale and dividend on its date. The comparison puts the same money in and out of ${PROXY[S.bm]} on the same days. Real estate is left out, and so are holdings with no value yet.</p></div>
+  <p class="t-cap ix">Your return counts every purchase, sale and dividend on its date. The comparison puts the same money in and out of ${PROXY[S.bm]} on the same days. Real estate is left out, and so are holdings with no value yet.</p></div>
  <div class="card"><div class="row"><div><h3 class="t-title">Return by category</h3><p class="sub" style="margin:0">Measured against the money you put in, so a big holding does not hide a weak one.</p></div></div>
    <div style="margin:12px 0">${seg(['Return %','XIRR','₹ Gain'],S.cm,"set.bind(null,'cm')",true)}</div>
    ${catRows(byCat)}
-   <p class="t-cap" style="margin-top:6px">Return % is the gain on what you hold now. XIRR also counts what you already sold and dividends, and weighs when each rupee went in, so it is the fairer way to compare categories. A dash means it cannot be worked out, such as real estate.</p></div>
+   <p class="t-cap ix" style="margin-top:6px">Return % is the gain on what you hold now. XIRR also counts what you already sold and dividends, and weighs when each rupee went in, so it is the fairer way to compare categories. A dash means it cannot be worked out, such as real estate.</p></div>
  <div class="g2">
   <div class="card"><h3 class="t-title">What added most</h3><p class="sub">Biggest gains, in rupees.</p>${clist(topc,'No holding is in profit.')}</div>
   <div class="card"><h3 class="t-title">What cost most</h3><p class="sub">Biggest losses, in rupees.</p>${clist(botc,'No holding is at a loss.')}</div>
  </div>
- <div class="card"><div class="row"><div><h3 class="t-title">Mix against a reference</h3><p class="sub" style="margin:0">Your investments against an example mix. Real estate and other assets are not counted.</p></div></div>
+ <div class="card"><div class="row"><div><h3 class="t-title">Mix against a reference</h3><p class="sub" style="margin:0">Your investments against an example mix for the profile. Real estate and other assets are not counted.</p></div></div>
   <div style="margin:12px 0">${seg(['Conservative','Balanced','Aggressive'],PROFILE,'setProfile',true)}</div>
+  <p class="t-label" style="margin-top:4px">Where do you invest?</p>
+  <div class="chk">${INV.map(k=>`<label class="${S.inv[k]?'on':''}"><input type="checkbox" ${S.inv[k]?'checked':''} onchange="toggleInv('${k}')"> ${INVL[k]}</label>`).join('')}</div>
   ${al.rows.map(r=>`<div class="bar"><span class="t-label">${r.k}</span><div class="track"><div class="fill ${Math.abs(r.a-r.t)>=10?'alt':''}" style="width:${r.a}%"></div><div class="tick" style="left:${r.t}%"></div></div><span class="t-strong num">${r.a.toFixed(0)}% <span class="t-cap">/ ${r.t}</span></span></div>`).join('')}
-  <p class="t-cap">The bar is what you hold, the tick is the reference for the ${PROFILE} profile, and amber means 10 or more points away. This is a preview of a profile; your own will be set from a short questionnaire. ${amt(compact(sum(L.filter(h=>h.exp==='Real estate'),h=>h.val)))} in real estate is not counted.</p></div>
+  <p class="t-cap ix">The bar is what you hold, the tick is the reference, and amber means 10 or more points away. ${amt(compact(sum(L.filter(h=>h.exp==='Real estate'),h=>h.val)))} in real estate is not counted.</p>
+  <p class="t-cap">${PROFILE} is your profile.${INV_ALL()?'':' Reference covers '+INV.filter(k=>S.inv[k]).join(', ').toLowerCase()+' only.'} <a href="#" onclick="event.preventDefault();toast('Opens the questionnaire')" style="color:var(--primary);font-weight:600">Retake the questions</a></p></div>
  <div class="card"><h3 class="t-title">Concentration</h3><p class="sub">How much rides on a few holdings. Real estate is not counted.</p>
   <div class="g3"><div class="kcard"><p class="t-cap">Top 5 holdings</p><div class="t-kpi">${top5.toFixed(0)}%</div><p class="t-cap s">of your investments</p></div><div class="kcard"><p class="t-cap">Largest holding</p><div class="t-kpi">${(big.val/invTot*100).toFixed(0)}%</div><p class="t-cap s trunc">${big.name}</p></div><div class="kcard"><p class="t-cap">Shares and equity funds</p><div class="t-kpi">${eqs.length}</div><p class="t-cap s">holdings</p></div></div></div>
  ${visU().length?`<p class="t-cap">${visU().length} ${visU().length===1?'holding has':'holdings have'} no price or value yet and ${visU().length===1?'is':'are'} left out of everything above. Add values on Holdings.</p>`:''}
@@ -561,16 +581,19 @@ function taxTab(){
  const t=taxFor(S.fy);const L=vis();const ut=unrealisedTax(L);
  return `
  <div class="tools" style="margin-bottom:12px"><select class="sm" onchange="set('fy',this.value)">${['2026-27','2025-26'].map(f=>`<option ${f===S.fy?'selected':''}>FY ${f}</option>`.replace('FY '+f+'<','FY '+f+'<').replace('<option ','<option value="'+f+'" ')).join('')}</select><span class="t-cap">Rules as of FY 2026-27. Estimate, not a tax filing.</span></div>
- <div class="card hero"><p class="t-label">Estimated tax, FY ${S.fy}</p><div class="t-hero">${amt(inr(t.tax),'loss')}</div><p class="t-cap" style="margin-top:6px">Includes 4% cess. Surcharge, indexation and loss carry-forward are not modelled.</p></div>
+ <div class="card hero"><p class="t-label">Estimated tax, FY ${S.fy}</p><div class="t-hero">${amt(inr(t.tax),'loss')}</div><p class="t-cap ix" style="margin-top:6px">Includes 4% cess. Surcharge, indexation and loss carry-forward are not modelled.</p></div>
  <div class="g3" style="margin-bottom:12px"><div class="kcard"><p class="t-cap">Short-term</p><div class="t-kpi">${amt(compact(t.stcg),cls(t.stcg))}</div><p class="t-cap s">20%</p></div><div class="kcard"><p class="t-cap">Long-term</p><div class="t-kpi">${amt(compact(t.ltcg),cls(t.ltcg))}</div><p class="t-cap s">12.5% above ₹1.25L</p></div><div class="kcard"><p class="t-cap">Crypto + slab</p><div class="t-kpi">${amt(compact(t.vda+t.slab))}</div><p class="t-cap s">30% / slab</p></div></div>
  <div class="g2">
   <div class="card"><h3 class="t-title">LTCG exemption</h3><p class="sub">₹1.25L a year on listed equity and equity funds</p>
    <div class="row"><span class="t-strong">${amt(inr(t.used))} used</span><span class="t-label">${amt(inr(EXEMPT-t.used))} left</span></div><div class="meter" style="margin:8px 0"><i style="width:${t.used/EXEMPT*100}%"></i></div>
    ${S.fy===CURFY?`<div class="note" style="display:flex;gap:8px;align-items:center">${ico('bulb',16)}<span>Unused exemption does not carry over. <a href="#" onclick="event.preventDefault();openRec('t-harvest')" style="color:var(--primary);font-weight:600">See how to use it</a></span></div>`:''}</div>
-  <div class="card"><h3 class="t-title">If you sold everything today</h3><p class="sub">Estimated tax on unrealised gains</p><div class="t-kpi">${amt(inr(ut),'loss')}</div><p class="t-cap" style="margin-top:6px">After using ${amt(inr(REM))} of exemption left. Helps you see what is locked in as tax.</p></div>
+  <div class="card"><h3 class="t-title">If you sold everything today</h3><p class="sub">Estimated tax on unrealised gains</p><div class="t-kpi">${amt(inr(ut),'loss')}</div><p class="t-cap ix" style="margin-top:6px">After using ${amt(inr(REM))} of exemption left. Helps you see what is locked in as tax.</p></div>
  </div>
- <div class="card flush" style="padding:0;overflow:hidden"><div style="padding:14px 16px 6px"><h3 class="t-title">Tax events</h3><p class="sub" style="margin:0 0 8px">What was taxed in FY ${S.fy}</p></div>
-  ${t.rows.map(r=>`<div class="frow" style="grid-template-columns:1fr auto;cursor:default"><div><div class="t-strong">${r.n}</div><div class="t-cap">${dt(r.d)} · <span class="badge ${r.k==='LTCG'?'g':r.k==='STCG'?'l':'w'}">${r.k==='Slab'?'Slab rate':r.k==='VDA'?'Crypto 30%':r.k}</span></div></div>${amt(sinr(r.g),'t-strong '+cls(r.g))}</div>`).join('')}</div>
+ <div class="card flush" style="padding:0;overflow:hidden"><div style="padding:14px 16px 6px"><h3 class="t-title">Tax events</h3><p class="sub" style="margin:0 0 8px">The five biggest in FY ${S.fy}: the most tax first under Gains, the biggest loss first under Losses. Sales, dividends and misc entries.</p></div>
+  <div style="padding:0 16px 8px">${seg(['Gains','Losses'],S.te,"set.bind(null,'te')",false)}</div>
+  ${(()=>{const pool=t.rows.filter(r=>S.te==='Gains'?r.g>0:r.g<0).sort((a,b)=>S.te==='Gains'?b.g-a.g:a.g-b.g);const top=pool.slice(0,5);
+   return (top.length?top.map(r=>`<div class="frow" style="grid-template-columns:1fr auto;cursor:default"><div><div class="t-strong">${r.n}</div><div class="t-cap">${dt(r.d)} · <span class="badge ${r.k==='LTCG'?'g':r.k==='STCG'?'l':'w'}">${r.k==='Slab'?'Slab rate':r.k==='VDA'?'Crypto 30%':r.k}</span></div></div>${amt(sinr(r.g),'t-strong '+cls(r.g))}</div>`).join(''):`<p class="t-cap" style="padding:8px 16px 14px">${S.te==='Gains'?'No gains realised in this year.':'No losses realised in this year.'}</p>`)
+   +`<div class="row" style="padding:10px 16px;border-top:1px solid var(--line)"><span class="t-cap">${pool.length>top.length?`Showing ${top.length} of ${pool.length}`:`${pool.length} in total`}</span><a href="#" onclick="event.preventDefault();toast('Opens Gains')" style="color:var(--primary);font-weight:600;font-size:.8125rem">Every sale, misc entry and export: Gains</a></div>`})()}</div>
  <div class="card"><h3 class="t-title">Losses you can use</h3><p class="sub">Unrealised short-term losses that could offset gains</p>
   ${H.filter(h=>h.stg<0).map(h=>`<div class="row"><span>${h.name}</span>${amt(inr(h.stg),'loss t-strong')}</div>`).join('')||'<p class="t-cap">None right now.</p>'}</div>`}
 
@@ -586,7 +609,7 @@ function costs(){
  return `
  <div class="tools" style="margin-bottom:12px"><select class="sm" onchange="set('fy',this.value)">${['2026-27','2025-26'].map(f=>`<option value="${f}" ${f===S.fy?'selected':''}>FY ${f}${f==='2026-27'?' (current)':''}</option>`).join('')}</select></div>
  <div class="card hero"><p class="t-label">Fees you have recorded, FY ${S.fy}</p><div class="t-hero" style="margin-top:4px">${amt(inr(fees))}</div>
-  <p class="t-cap" style="margin-top:8px">${trades?`${rec} of ${trades} trades have a fee recorded.${rec<trades?' Many imports do not include brokerage, STT or other charges, so what you really paid is higher than this. Add fees when you record a trade, or import a file that includes them.':''}`:'No purchases or sales in this year.'}</p></div>
+  <p class="t-cap" style="margin-top:8px">${trades?`${rec} of ${trades} trades have a fee recorded.`:'No purchases or sales in this year.'}</p>${trades&&rec<trades?'<p class="t-cap ix">Many imports do not include brokerage, STT or other charges, so what you really paid is higher than this. Add fees when you record a trade, or import a file that includes them.</p>':''}</div>
  <div class="g3" style="margin-bottom:12px"><div class="kcard"><p class="t-cap">Value traded</p><div class="t-kpi">${amt(compact(tov))}</div><p class="t-cap s">buys plus sells</p></div><div class="kcard"><p class="t-cap">Trades</p><div class="t-kpi">${trades}</div></div><div class="kcard"><p class="t-cap">Fees share</p><div class="t-kpi ${cov>=.5?'':'muted'}">${cov>=.5?(fees/tov*100).toFixed(2)+'%':'–'}</div><p class="t-cap s">${cov>=.5?'of value traded':'needs fees on most trades'}</p></div></div>
  <div class="card flush" style="padding:0;overflow:hidden"><div style="padding:14px 16px 6px"><h3 class="t-title">By platform</h3><p class="sub" style="margin:0 0 8px">Fees recorded, and how many trades they cover.</p></div>
   ${c.rows.map(r=>`<div class="frow" style="grid-template-columns:1fr auto;cursor:default"><div><div class="t-strong">${r[0]}</div><div class="t-cap">${r[1]} trades · ${amt(compact(r[3]))} traded</div></div><div style="text-align:right">${r[2]===0?'<span class="t-cap">Not recorded</span>':amt(inr(r[4]),'t-strong')+`<div class="t-cap">on ${r[2]} of ${r[1]}</div>`}</div></div>`).join('')}
@@ -594,8 +617,8 @@ function costs(){
  <div class="card"><h3 class="t-title">Tax paid for selling early</h3><p class="sub">Extra tax on gains from sales made before the long-term date, compared with the same gain sold after it.</p>
   <div class="t-kpi">${amt(inr(early))}</div>
   ${c.early.length?c.early.map(e=>`<div class="row" style="padding:9px 0;border-bottom:1px solid var(--line)"><div><div class="t-strong trunc">${e.n}</div><div class="t-cap">${dt(e.d)} · gain ${amt(inr(e.g))}</div></div>${amt(inr(e.x),'t-strong loss')}</div>`).join(''):'<p class="t-cap" style="margin-top:8px">No sale at a short-term gain in this year.</p>'}
-  <p class="t-cap" style="margin-top:10px">An estimate with cess. Where the gain would have been long-term equity, the tax-free yearly limit could make the real difference larger.</p></div>
- ${reg.length?`<div class="card"><h3 class="t-title">Regular-plan funds</h3><p class="sub">Regular plans cost more each year than Direct plans of the same fund.</p>${reg.map(h=>`<div class="det"><span class="t-strong">${h.name}</span></div>`).join('')}<p class="t-cap" style="margin-top:8px">How much the Direct plan would save needs each fund's expense ratio, which the app does not have yet.</p></div>`:''}
+  <p class="t-cap ix" style="margin-top:10px">An estimate with cess. Where the gain would have been long-term equity, the tax-free yearly limit could make the real difference larger.</p></div>
+ ${reg.length?`<div class="card"><h3 class="t-title">Regular-plan funds</h3><p class="sub">Regular plans cost more each year than Direct plans of the same fund.</p>${reg.map(h=>`<div class="det"><span class="t-strong">${h.name}</span></div>`).join('')}<p class="t-cap ix" style="margin-top:8px">How much the Direct plan would save needs each fund's expense ratio, which the app does not have yet.</p></div>`:''}
  `}
 
 function recCard(r){
@@ -649,6 +672,7 @@ function render(keep){
  v.innerHTML=({home,holdings,analyser,activity})[S.route]();
  const ph=v.querySelector('.ph');
  if(ph){const w=document.createElement('div');w.className='tools';w.style.flexWrap='nowrap';[...ph.children].slice(1).forEach(c=>w.appendChild(c));w.insertAdjacentHTML('beforeend','<button class="ibtn eyeBtn" style="border:1px solid var(--line);background:var(--surface)" aria-label="Hide or show amounts" onclick="eye()"></button>');ph.appendChild(w)}
+ if(S.route==='analyser')infoify(v);
  maskText(v);
  nav();paint();
  if(keep){scrollTo(0,y);const f=document.getElementById(S.route==='holdings'?'hq':S.route==='activity'?'aq':'');if(f&&document.activeElement===document.body){f.focus();f.setSelectionRange(f.value.length,f.value.length)}}}

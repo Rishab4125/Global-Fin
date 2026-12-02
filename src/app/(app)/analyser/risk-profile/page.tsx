@@ -3,15 +3,15 @@ import Link from "next/link";
 import { FormError } from "@/components/fields";
 import { PageHeader, SectionCard } from "@/components/ui";
 import { requireUser } from "@/features/auth/session";
-import { TARGETS, BUCKETS } from "@/features/analyser/allocation";
+import { BUCKETS, BUCKET_LABELS, TARGETS } from "@/features/analyser/allocation";
 import { QUESTIONS, MAX_SCORE } from "@/features/analyser/riskProfile";
-import { saveRiskProfileAction, skipRiskProfileAction } from "@/features/analyser/riskActions";
+import { saveBucketsAction, saveRiskProfileAction, skipRiskProfileAction } from "@/features/analyser/riskActions";
 import { loadRiskProfile } from "@/features/analyser/riskLoad";
 import { formatDate } from "@/lib/format";
 
 export const metadata = { title: "Risk profile" };
 
-type Query = { done?: string; error?: string; first?: string };
+type Query = { done?: string; error?: string; first?: string; saved?: string };
 
 export default async function RiskProfilePage({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
@@ -70,7 +70,15 @@ export default async function RiskProfilePage({ searchParams }: { searchParams: 
         <>
           {query.error && (
             <div className="mb-4">
-              <FormError message={query.error === "1" ? "Please answer all five questions." : "Could not save your answers. Please try again."} />
+              <FormError
+                message={
+                  query.error === "1"
+                    ? "Please answer all five questions."
+                    : query.error === "3"
+                      ? "Tick at least one kind of investment."
+                      : "Could not save. Please try again. If this keeps happening, the database scripts may not have been run."
+                }
+              />
             </div>
           )}
           {saved && (
@@ -85,7 +93,31 @@ export default async function RiskProfilePage({ searchParams }: { searchParams: 
               <button className="btn-ghost">Skip for now (use Balanced)</button>
             </form>
           )}
-          <form action={saveRiskProfileAction} className="space-y-4">
+          {query.saved && (
+            <p role="status" className="mb-4 rounded-lg border border-gain/25 bg-gain/10 px-3 py-2.5 text-sm text-gain">
+              Saved. Your reference mix now covers only what you ticked.
+            </p>
+          )}
+          <SectionCard
+            title="Where do you invest?"
+            info="Tick the kinds of investment you use. The reference mix in the Analyser is then worked out over just these, so a mix of stocks, gold and debt adds up to 100% without crypto."
+          >
+            <form action={saveBucketsAction}>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {BUCKETS.map((b) => (
+                  <label
+                    key={b}
+                    className="flex cursor-pointer items-center gap-3 rounded-xl border border-line px-4 py-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary-soft"
+                  >
+                    <input type="checkbox" name="bucket" value={b} defaultChecked={(saved?.buckets ?? BUCKETS).includes(b)} className="accent-primary" />
+                    {BUCKET_LABELS[b]}
+                  </label>
+                ))}
+              </div>
+              <button className="btn-ghost mt-3">Save</button>
+            </form>
+          </SectionCard>
+          <form action={saveRiskProfileAction} className="mt-4 space-y-4">
             {QUESTIONS.map((q, i) => (
               <SectionCard key={q.id}>
                 <fieldset>

@@ -232,6 +232,8 @@ export const riskProfiles = pgTable("risk_profiles", {
   score: integer("score"),
   /** questionnaire or skipped */
   method: text("method").notNull(),
+  /** Comma list of the buckets the user invests in (Equity, Debt, Gold, Crypto); null means all. */
+  buckets: text("buckets"),
   takenOn: date("taken_on", { mode: "string" }).notNull().defaultNow(),
 });
 

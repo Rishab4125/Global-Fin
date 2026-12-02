@@ -2,10 +2,11 @@ import Link from "next/link";
 import { Amount } from "@/components/Amount";
 import { ParamSelect } from "@/components/ParamSelect";
 import { SegmentLinks } from "@/components/SegmentLinks";
+import { InfoHead } from "@/components/InfoHead";
 import { Kpi, SectionCard } from "@/components/ui";
 import { formatDate, formatINRCompact, formatINRWhole, formatPercent, gainClass } from "@/lib/format";
-import type { Allocation, Profile } from "./allocation";
-import { PROFILES } from "./allocation";
+import type { Allocation, Bucket, Profile } from "./allocation";
+import { BUCKETS, PROFILES } from "./allocation";
 import { BENCHMARKS, type Benchmark, type BenchmarkResult } from "./benchmarks";
 import type { CategoryRow, Concentration, Contributor } from "./performance";
 
@@ -43,6 +44,7 @@ export function PerformanceView({
   profile,
   profileHref,
   ownProfile,
+  buckets,
   profileSet,
   profileCanBeSet,
   concentration,
@@ -63,6 +65,8 @@ export function PerformanceView({
   profileHref: (p: Profile) => string;
   /** The user's saved profile (Balanced when none was chosen). */
   ownProfile: Profile;
+  /** The kinds of investment the reference mix covers. */
+  buckets: Bucket[];
   /** True when the user answered the questionnaire, false when it was skipped or never taken. */
   profileSet: boolean;
   profileCanBeSet: boolean;
@@ -81,7 +85,15 @@ export function PerformanceView({
       <section className="card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="t-label">Your annual return{since ? `, since ${formatDate(since)}` : ""}</p>
+            <InfoHead
+              heading={<p className="t-label">Your annual return{since ? `, since ${formatDate(since)}` : ""}</p>}
+              info={
+                <>
+                  Your return counts every purchase, sale and dividend on its date. The comparison puts the same money in and out of {benchmark.proxy} on
+                  the same days. Real estate is left out, and so are holdings with no value yet.
+                </>
+              }
+            />
             <p className={`t-hero mt-1 num ${yourXirr === null ? "text-muted" : gainClass(yourXirr)}`}>{pct(yourXirr)}</p>
           </div>
           <ParamSelect
@@ -116,13 +128,12 @@ export function PerformanceView({
                 : "Not enough history yet. This needs about three months of investments and a price for what you hold."}
           </p>
         )}
-        <p className="t-caption mt-3">
-          Your return counts every purchase, sale and dividend on its date. The comparison puts the same money in and out of{" "}
-          {benchmark.proxy} on the same days. Real estate is left out, and so are holdings with no value yet.
-        </p>
       </section>
 
-      <SectionCard title="Return by category" description="Measured against the money you put in, so a big holding does not hide a weak one.">
+      <SectionCard
+        title="Return by category"
+        info="Measured against the money you put in, so a big holding does not hide a weak one. Return % is the gain on what you hold now. XIRR also counts what you already sold and dividends, and weighs when each rupee went in, so it is the fairer way to compare categories. A dash means it cannot be worked out, such as real estate."
+      >
         <SegmentLinks
           label="Measure"
           className="mb-4"
@@ -152,22 +163,32 @@ export function PerformanceView({
             })}
           </ul>
         )}
-        <p className="t-caption mt-4">
-          Return % is the gain on what you hold now. XIRR also counts what you already sold and dividends, and weighs when each rupee went
-          in, so it is the fairer way to compare categories. A dash means it cannot be worked out, such as real estate.
-        </p>
       </SectionCard>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <SectionCard title="What added most" description="Biggest gains, in rupees.">
+        <SectionCard title="What added most" info="Biggest gains, in rupees.">
           <ContributorList items={top} empty="No holding is in profit." />
         </SectionCard>
-        <SectionCard title="What cost most" description="Biggest losses, in rupees.">
+        <SectionCard title="What cost most" info="Biggest losses, in rupees.">
           <ContributorList items={bottom} empty="No holding is at a loss." />
         </SectionCard>
       </div>
 
-      <SectionCard title="Mix against a reference" description="Your investments against an example mix. Real estate and other assets are not counted.">
+      <SectionCard
+        title="Mix against a reference"
+        info={
+          <>
+            Your investments against an example mix for the profile. The bar is what you hold, the tick is the reference, and amber means 10 or more points
+            away. Real estate and other assets are not counted.
+            {allocation.excludedValue > 0 && (
+              <>
+                {" "}
+                <Amount>{formatINRCompact(allocation.excludedValue)}</Amount> is in real estate and other assets right now.
+              </>
+            )}
+          </>
+        }
+      >
         <SegmentLinks label="Risk profile" className="mb-4" items={PROFILES.map((p) => ({ href: profileHref(p), label: p, active: p === profile }))} />
         {allocation.total <= 0 ? (
           <p className="t-caption">Nothing is valued yet.</p>
@@ -188,12 +209,12 @@ export function PerformanceView({
           </ul>
         )}
         <p className="t-caption mt-4">
-          The bar is what you hold, the tick is the reference for the {profile} profile, and amber means 10 or more points away.{" "}
           {profile !== ownProfile
             ? `You are previewing ${profile}; your profile is ${ownProfile}.`
             : profileSet
               ? `${profile} is your profile.`
               : `${profile} is used because no profile has been set.`}
+          {buckets.length < BUCKETS.length && ` Reference covers ${buckets.join(", ").toLowerCase()} only.`}
           {profileCanBeSet && (
             <>
               {" "}
@@ -203,16 +224,10 @@ export function PerformanceView({
               .
             </>
           )}
-          {allocation.excludedValue > 0 && (
-            <>
-              {" "}
-              <Amount>{formatINRCompact(allocation.excludedValue)}</Amount> in real estate and other assets is not counted.
-            </>
-          )}
         </p>
       </SectionCard>
 
-      <SectionCard title="Concentration" description="How much rides on a few holdings. Real estate is not counted.">
+      <SectionCard title="Concentration" info="How much rides on a few holdings. Real estate is not counted.">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
           <Kpi label="Top 5 holdings" value={`${Math.round(concentration.top5Share)}%`} hint="of your investments" />
           <Kpi

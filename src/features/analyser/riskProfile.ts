@@ -1,5 +1,5 @@
 // The risk-profile questionnaire: five questions, each answer scored 1 to 4. Pure.
-import type { Profile } from "./allocation";
+import type { Bucket, Profile } from "./allocation";
 
 export interface Question {
   id: string;
@@ -52,6 +52,8 @@ export interface SavedRiskProfile {
   profile: Profile;
   score: number | null;
   method: RiskMethod;
+  /** What the user invests in. Every bucket unless they narrowed it. */
+  buckets: Bucket[];
   /** yyyy-mm-dd */
   takenOn: string;
 }

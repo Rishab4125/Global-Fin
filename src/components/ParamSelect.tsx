@@ -33,7 +33,7 @@ export function ParamSelect({
         if (e.target.value === defaultValue) next.delete(param);
         else next.set(param, e.target.value);
         const qs = next.toString();
-        start(() => router.replace(qs ? `${path}?${qs}` : path));
+        start(() => router.replace(qs ? `${path}?${qs}` : path, { scroll: false }));
       }}
     >
       {options.map((o) => (

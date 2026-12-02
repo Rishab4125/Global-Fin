@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Amount } from "@/components/Amount";
+import { InfoHead } from "@/components/InfoHead";
 import { ParamSelect } from "@/components/ParamSelect";
 import { Kpi, SectionCard } from "@/components/ui";
 import { formatDate, formatINRCompact, formatINRWhole, formatPercent } from "@/lib/format";
@@ -22,7 +23,6 @@ export function CostsView({
   currentFy: string;
   regularFunds: { assetId: string; name: string }[];
 }) {
-  const missing = costs.trades - costs.recorded;
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
@@ -36,7 +36,10 @@ export function CostsView({
       </div>
 
       <section className="card">
-        <p className="t-label">Fees you have recorded, FY {costs.fy}</p>
+        <InfoHead
+          heading={<p className="t-label">Fees you have recorded, FY {costs.fy}</p>}
+          info="Many imports do not include brokerage, STT or other charges, so what you really paid is higher than this. Add fees when you record a trade, or import a file that includes them."
+        />
         <p className="t-hero mt-1">
           <Amount>{formatINRWhole(costs.fees)}</Amount>
         </p>
@@ -45,8 +48,6 @@ export function CostsView({
         ) : (
           <p className="t-caption mt-2">
             {n(costs.recorded)} of {n(costs.trades)} trades have a fee recorded.
-            {missing > 0.05 &&
-              " Many imports do not include brokerage, STT or other charges, so what you really paid is higher than this. Add fees when you record a trade, or import a file that includes them."}
           </p>
         )}
       </section>
@@ -61,7 +62,7 @@ export function CostsView({
         />
       </div>
 
-      <SectionCard title="By platform" description="Fees recorded, and how many trades they cover." flush>
+      <SectionCard title="By platform" info="Fees recorded, and how many trades they cover." flush>
         {costs.platforms.length === 0 ? (
           <p className="px-5 py-6 text-sm text-muted">Nothing traded in this year.</p>
         ) : (
@@ -104,7 +105,7 @@ export function CostsView({
 
       <SectionCard
         title="Tax paid for selling early"
-        description="Extra tax on gains from sales made before the long-term date, compared with the same gain sold after it."
+        info="Extra tax on gains from sales made before the long-term date, compared with the same gain sold after it. An estimate with cess. Where the gain would have been long-term equity, the tax-free yearly limit could make the real difference larger."
       >
         <p className="t-kpi num">
           <Amount>{formatINRWhole(early.total)}</Amount>
@@ -131,13 +132,13 @@ export function CostsView({
             {early.sales.length > 5 && <p className="t-caption mt-2">and {early.sales.length - 5} more.</p>}
           </>
         )}
-        <p className="t-caption mt-3">
-          An estimate with cess. Where the gain would have been long-term equity, the tax-free yearly limit could make the real difference larger.
-        </p>
       </SectionCard>
 
       {regularFunds.length > 0 && (
-        <SectionCard title="Regular-plan funds" description="Regular plans cost more each year than Direct plans of the same fund.">
+        <SectionCard
+          title="Regular-plan funds"
+          info="Regular plans cost more each year than Direct plans of the same fund. How much the Direct plan would save needs each fund's expense ratio, which the app does not have yet."
+        >
           <ul className="divide-y divide-line">
             {regularFunds.map((f) => (
               <li key={f.assetId} className="py-2.5">
@@ -147,7 +148,6 @@ export function CostsView({
               </li>
             ))}
           </ul>
-          <p className="t-caption mt-3">How much the Direct plan would save needs each fund&apos;s expense ratio, which the app does not have yet.</p>
         </SectionCard>
       )}
     </div>
