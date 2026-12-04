@@ -223,6 +223,8 @@ A new Analyser segment, between Costs and Ideas: **Performance, Tax, Costs, Fund
 | Peer funds | On Average and Poor funds: "See peer funds" opens up to 3 funds with their 1Y, 3Y, 5Y and the **tax to switch** from the user's fund | Same category, Direct Growth, higher 3Y return, at least 3 years of history. Never "best" or "top pick" |
 | Footer | "Past returns do not guarantee future returns. Not a recommendation" | Always visible with the peer list |
 
+**As built (slice G):** the Funds segment, ratings, the category median, peers with the tax to switch (the real engine on a simulated sale of the whole holding), and an **Update fund data** button, all as above. Data: one new table `fund_returns` (`scripts/p1-funds.sql`) holding 1, 3 and 5 year returns for the funds held and the Direct Growth funds of the same AMFI categories. The daily job fetches history from mfapi.in after the prices (45 seconds at most, five at a time, funds not fetched in the last 7 days, held funds first) and carries on the next day; the button does the same on demand. A live check found 30 Flexi Cap Direct Growth schemes, fetched 15 in about a second. AMFI keeps plan and option in separate columns, so the app builds the full scheme name from them to tell Direct Growth. If the table is missing the segment says so; funds with no data yet show Data not available. **Not built:** the lagging-fund idea in the Ideas tab (slice H).
+
 States: Excellent (strong green), Good (green), Average (amber), Poor (red); also **Too new** (under 1 year), **Not enough peers** (category under 8 funds) and **Data not available** (history could not be fetched), all neutral and never guessed.
 
 

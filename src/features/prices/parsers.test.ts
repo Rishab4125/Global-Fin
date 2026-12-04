@@ -30,6 +30,8 @@ describe("parseAmfiNav", () => {
       nav: 97.7858,
       asOf: "2026-11-30",
       category: "Equity Scheme - Flexi Cap Fund",
+      plan: "Direct Plan",
+      option: "Growth",
     });
   });
   it("keeps the reinvestment ISIN when there is no growth ISIN", () => {

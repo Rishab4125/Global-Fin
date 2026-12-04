@@ -25,6 +25,10 @@ import { categoryRows, concentration, contributors } from "@/features/analyser/p
 import { PerformanceView, type Metric } from "@/features/analyser/PerformanceView";
 import { buildPositions } from "@/features/analyser/positions";
 import { stockSpread } from "@/features/analyser/spread";
+import { FundsView } from "@/features/analyser/FundsView";
+import { buildFundCards } from "@/features/funds/cards";
+import { loadFundRows } from "@/features/funds/load";
+import { RATINGS } from "@/features/funds/rating";
 import { applyStatuses } from "@/features/analyser/status";
 import { fyTax, simulatedSales, taxChangeIfSold, topTaxEvents, type TaxEventKind } from "@/features/analyser/tax";
 import { loadPortfolio } from "@/features/portfolio/data";
@@ -33,8 +37,10 @@ import { loadValuations } from "@/features/prices/load";
 import { formatDate, formatINRWhole, gainClass } from "@/lib/format";
 
 export const metadata = { title: "Analyser" };
+// Updating fund data from this page can take most of a minute.
+export const maxDuration = 60;
 
-type Query = { seg?: string; fy?: string; hidden?: string; bm?: string; profile?: string; cm?: string; te?: string };
+type Query = { seg?: string; fy?: string; hidden?: string; bm?: string; profile?: string; cm?: string; te?: string; fr?: string };
 
 export default async function AnalyserPage({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
@@ -51,7 +57,7 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
   const earliest = [...pf.lots.map((l) => l.buyDate), ...events.map((e) => e.date)].sort()[0] ?? null;
   const fys = fyOptions(earliest, today);
   const fy = fys.includes(query.fy ?? "") ? (query.fy as string) : currentFy;
-  const seg = query.seg === "ideas" ? "ideas" : query.seg === "tax" ? "tax" : query.seg === "costs" ? "costs" : "performance";
+  const seg = query.seg === "ideas" ? "ideas" : query.seg === "tax" ? "tax" : query.seg === "costs" ? "costs" : query.seg === "funds" ? "funds" : "performance";
 
   const current = fyTax(pf.rows, currentFy);
   const all = buildTaxIdeas({ positions, lots: pf.lots, sold: pf.sold, unitsNow: factor, events, slabRate: pf.slabRate, today, fy: current });
@@ -109,6 +115,32 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
     );
   }
 
+  // Funds: rated only when that view is open.
+  let fundsView: React.ReactNode = null;
+  if (seg === "funds" && !empty) {
+    const data = await loadFundRows();
+    const byAsset = new Map(positions.map((p) => [p.assetId, p]));
+    const held = pf.assets
+      .filter((a) => (a.type === "equity_mf" || a.type === "debt_mf") && byAsset.has(a.id))
+      .map((a) => ({ assetId: a.id, name: a.name, isin: a.isin, value: byAsset.get(a.id)?.value ?? null }));
+    const cards = data.kind === "ok" ? buildFundCards(held, data.rows) : [];
+    const switchTax = new Map<string, number>();
+    for (const c of cards.filter((x) => x.peers.length > 0)) {
+      const sim = simulatedSales(positions, pf.lots, pf.sold, factor, today, new Set([c.assetId]));
+      switchTax.set(c.assetId, taxChangeIfSold(events, pf.lots, pf.slabRate, sim, today));
+    }
+    const filter = RATINGS.find((r) => r === query.fr) ?? "All";
+    fundsView = (
+      <FundsView
+        cards={cards}
+        filter={filter}
+        filterHref={(f) => `/analyser?seg=funds${f === "All" ? "" : `&fr=${f}`}`}
+        switchTax={switchTax}
+        unavailable={data.kind === "unavailable"}
+      />
+    );
+  }
+
   return (
     <div>
       <PageHeader title="Analyser" description="How your investments are doing, what your tax looks like, and ideas to lower it." actions={<HideAmountsButton />} />
@@ -134,6 +166,7 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
               { href: "/analyser", label: "Performance", active: seg === "performance" },
               { href: "/analyser?seg=tax", label: "Tax", active: seg === "tax" },
               { href: "/analyser?seg=costs", label: "Costs", active: seg === "costs" },
+              { href: "/analyser?seg=funds", label: "Funds", active: seg === "funds" },
               { href: "/analyser?seg=ideas", label: shown.length ? `Ideas (${shown.length})` : "Ideas", active: seg === "ideas" },
             ]}
           />
@@ -150,6 +183,8 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
                 .filter((a) => (a.type === "equity_mf" || a.type === "debt_mf") && a.details.plan === "Regular" && positions.some((p) => p.assetId === a.id))
                 .map((a) => ({ assetId: a.id, name: a.name }))}
             />
+          ) : seg === "funds" ? (
+            fundsView
           ) : seg === "tax" ? (
             <TaxView
               t={fyTax(pf.rows, fy)}

@@ -204,6 +204,27 @@ export const prices = pgTable("prices", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+/**
+ * Annualised 1, 3 and 5 year return of a mutual fund from its own NAV history, for ratings and peer lists. Holds the funds
+ * someone owns and the Direct Growth funds in the same AMFI categories. `isins` is a comma list.
+ */
+export const fundReturns = pgTable(
+  "fund_returns",
+  {
+    code: text("code").primaryKey(),
+    isins: text("isins").notNull().default(""),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    r1: numeric("r1", { precision: 9, scale: 4 }),
+    r3: numeric("r3", { precision: 9, scale: 4 }),
+    r5: numeric("r5", { precision: 9, scale: 4 }),
+    asOf: date("as_of", { mode: "string" }).notNull(),
+    firstNav: date("first_nav", { mode: "string" }).notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [index("fund_returns_category_idx").on(t.category)],
+);
+
 /** Dated values the user enters for holdings with no market price (FD, gold coin, property, PPF). History is kept. */
 export const manualValues = pgTable(
   "manual_values",

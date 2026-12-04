@@ -26,6 +26,9 @@ export interface NavRow {
   asOf: string;
   /** AMFI category the scheme sits under, e.g. "Equity Scheme - Mid Cap Fund". */
   category: string | null;
+  /** "Direct Plan", "Regular Plan" and "Growth Option" etc. when the file gives them in their own columns. */
+  plan?: string;
+  option?: string;
 }
 
 /**
@@ -49,7 +52,12 @@ export function parseAmfiNav(text: string): NavRow[] {
     const asOf = parseDmyMon(f[f.length - 1]);
     if (nav === null || !asOf) continue;
     const isins = [f[1], f[2]].map((x) => x.trim()).filter((x) => /^IN[A-Z0-9]{10}$/.test(x));
-    out.push({ code: f[0].trim(), isins, name: f[3].trim(), nav, asOf, category });
+    const row: NavRow = { code: f[0].trim(), isins, name: f[3].trim(), nav, asOf, category };
+    if (f.length >= 8) {
+      row.plan = f[4].trim();
+      row.option = f[5].trim();
+    }
+    out.push(row);
   }
   return out;
 }
