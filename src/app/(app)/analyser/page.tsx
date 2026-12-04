@@ -26,6 +26,7 @@ import { PerformanceView, type Metric } from "@/features/analyser/PerformanceVie
 import { buildPositions } from "@/features/analyser/positions";
 import { stockSpread } from "@/features/analyser/spread";
 import { FundsView } from "@/features/analyser/FundsView";
+import { buildSignalIdeas } from "@/features/analyser/signals";
 import { buildFundCards } from "@/features/funds/cards";
 import { loadFundRows } from "@/features/funds/load";
 import { RATINGS } from "@/features/funds/rating";
@@ -59,16 +60,35 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
   const fy = fys.includes(query.fy ?? "") ? (query.fy as string) : currentFy;
   const seg = query.seg === "ideas" ? "ideas" : query.seg === "tax" ? "tax" : query.seg === "costs" ? "costs" : query.seg === "funds" ? "funds" : "performance";
 
-  const current = fyTax(pf.rows, currentFy);
-  const all = buildTaxIdeas({ positions, lots: pf.lots, sold: pf.sold, unitsNow: factor, events, slabRate: pf.slabRate, today, fy: current });
-  const { shown, hidden } = applyStatuses(all, await loadIdeaStatuses(user.id), today);
-  const saving = shown.reduce((s, i) => s + i.impact, 0);
-
   const empty = pf.lots.length === 0 && events.length === 0;
 
   // First time in Analyser: offer the short questionnaire once (it can be skipped, which stores Balanced).
   const risk = await loadRiskProfile(user.id);
   if (!empty && risk.kind === "none" && seg === "performance") redirect("/analyser/risk-profile?first=1");
+  const ownProfile = risk.kind === "saved" ? risk.saved.profile : DEFAULT_PROFILE;
+  const buckets = risk.kind === "saved" ? risk.saved.buckets : [...BUCKETS];
+
+  // Fund ratings feed the Funds tab and the ideas, so they are worked out for every view.
+  const fundData = await loadFundRows();
+  const heldPositions = new Map(positions.map((p) => [p.assetId, p]));
+  const fundCards =
+    fundData.kind === "ok"
+      ? buildFundCards(
+          pf.assets
+            .filter((a) => (a.type === "equity_mf" || a.type === "debt_mf") && heldPositions.has(a.id))
+            .map((a) => ({ assetId: a.id, name: a.name, isin: a.isin, value: heldPositions.get(a.id)?.value ?? null })),
+          fundData.rows,
+        )
+      : [];
+
+  const current = fyTax(pf.rows, currentFy);
+  const all = [
+    ...buildTaxIdeas({ positions, lots: pf.lots, sold: pf.sold, unitsNow: factor, events, slabRate: pf.slabRate, today, fy: current }),
+    ...buildSignalIdeas({ positions, lots: pf.lots, sold: pf.sold, unitsNow: factor, events, slabRate: pf.slabRate, today, profile: ownProfile, buckets, funds: fundCards }),
+  ];
+  const { shown, hidden } = applyStatuses(all, await loadIdeaStatuses(user.id), today);
+  const saving = shown.reduce((s, i) => s + i.impact, 0);
+  const taxIdeas = shown.filter((i) => i.impact > 0).length;
 
   // Performance: only worked out (and the benchmark only fetched) when that view is open.
   let performance: React.ReactNode = null;
@@ -80,8 +100,6 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
     const series = await loadBenchmarkSeries(benchmark.code);
     const metric: Metric = query.cm === "return" ? "return" : query.cm === "gain" ? "gain" : "xirr";
     // The saved profile is the default; ?profile= only previews another one.
-    const buckets = risk.kind === "saved" ? risk.saved.buckets : [...BUCKETS];
-    const ownProfile = risk.kind === "saved" ? risk.saved.profile : DEFAULT_PROFILE;
     const profile = query.profile ? profileOf(query.profile) : ownProfile;
     const link = (over: Record<string, string | undefined>) => {
       const params = new URLSearchParams();
@@ -118,12 +136,7 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
   // Funds: rated only when that view is open.
   let fundsView: React.ReactNode = null;
   if (seg === "funds" && !empty) {
-    const data = await loadFundRows();
-    const byAsset = new Map(positions.map((p) => [p.assetId, p]));
-    const held = pf.assets
-      .filter((a) => (a.type === "equity_mf" || a.type === "debt_mf") && byAsset.has(a.id))
-      .map((a) => ({ assetId: a.id, name: a.name, isin: a.isin, value: byAsset.get(a.id)?.value ?? null }));
-    const cards = data.kind === "ok" ? buildFundCards(held, data.rows) : [];
+    const cards = fundCards;
     const switchTax = new Map<string, number>();
     for (const c of cards.filter((x) => x.peers.length > 0)) {
       const sim = simulatedSales(positions, pf.lots, pf.sold, factor, today, new Set([c.assetId]));
@@ -136,7 +149,7 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
         filter={filter}
         filterHref={(f) => `/analyser?seg=funds${f === "All" ? "" : `&fr=${f}`}`}
         switchTax={switchTax}
-        unavailable={data.kind === "unavailable"}
+        unavailable={fundData.kind === "unavailable"}
       />
     );
   }
@@ -203,21 +216,27 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
                 {shown.length > 0 ? (
                   <>
                     <InfoHead
-                      heading={<p className="t-label">Ideas could save up to</p>}
-                      info={`From your own records and today's prices, for FY ${currentFy}. Some ideas overlap, so the total is a ceiling. Each one shows its working.`}
+                      heading={<p className="t-label">{taxIdeas > 0 ? "Ideas could save up to" : "Ideas to look at"}</p>}
+                      info={`From your own records, today's prices and public fund data, for FY ${currentFy}. Some tax ideas overlap, so the total is a ceiling. Fund, mix and spread ideas point at something to look at and have no rupee saving; each one shows its working and the tax of acting on it.`}
                     />
-                    <p className="t-hero mt-1 text-gain">
-                      <Amount>{formatINRWhole(saving)}</Amount>
-                    </p>
+                    {taxIdeas > 0 ? (
+                      <p className="t-hero mt-1 text-gain">
+                        <Amount>{formatINRWhole(saving)}</Amount>
+                      </p>
+                    ) : (
+                      <p className="t-hero mt-1">{shown.length}</p>
+                    )}
                     <p className="t-caption mt-2">
-                      Across {shown.length} {shown.length === 1 ? "idea" : "ideas"} for FY {currentFy}.
+                      {taxIdeas > 0
+                        ? `Across ${taxIdeas} tax ${taxIdeas === 1 ? "idea" : "ideas"} for FY ${currentFy}${shown.length > taxIdeas ? `, plus ${shown.length - taxIdeas} to look at on funds, mix and spread` : ""}.`
+                        : `On funds, mix and spread. No tax saving to report right now.`}
                     </p>
                   </>
                 ) : (
                   <div className="flex items-start gap-3">
                     <Lightbulb size={20} className="mt-0.5 shrink-0 text-muted" />
                     <div>
-                      <p className="t-title">No tax ideas right now</p>
+                      <p className="t-title">No ideas right now</p>
                       <p className="t-caption mt-1">
                         {valuations.size === 0
                           ? "Ideas need prices. Press Refresh prices on Holdings, or enter values for holdings without a price."

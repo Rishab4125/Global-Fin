@@ -289,7 +289,7 @@ function SpreadCard({ spread }: { spread: StockSpread }) {
   return (
     <SectionCard
       title="Spread within categories"
-      info={`How evenly your listed stocks are spread, so one company does not decide the result. The marks are ${STOCK_LIMIT}% for one stock and ${TOP5_LIMIT}% for the top five, and they flag only with six or more stocks. Spread across mutual fund categories arrives with fund data.`}
+      info={`How evenly your listed stocks are spread, so one company does not decide the result. The marks are ${STOCK_LIMIT}% for one stock and ${TOP5_LIMIT}% for the top five, and they flag only with enough stocks (7 for one stock, 9 for the top five), since fewer are bunched by nature. Spread across mutual fund categories arrives with fund data.`}
     >
       <p className="t-label mb-2">Listed stocks ({spread.count})</p>
       <div className="space-y-3">

@@ -4,6 +4,10 @@ import type { Position } from "./positions";
 /** One stock above this share of listed stocks, or the top five above the second figure, is flagged. */
 export const STOCK_LIMIT = 15;
 export const TOP5_LIMIT = 60;
+/** Below this many stocks the shares are large by construction (even 6 stocks are 16.7% each), so nothing is flagged. */
+export const MIN_STOCKS = Math.ceil(100 / STOCK_LIMIT);
+/** The same for the top five: an even spread of fewer than 9 stocks already puts more than 60% in the top five. */
+export const MIN_STOCKS_TOP5 = Math.ceil(5 / (TOP5_LIMIT / 100));
 
 export interface StockSpread {
   /** Value of the listed stocks (and ETFs traded like stocks) that have a value. */
@@ -30,7 +34,6 @@ export function stockSpread(positions: Position[]): StockSpread {
     largest: top ? { assetId: top.assetId, name: top.name, share: largestShare, value: top.value ?? 0 } : null,
     top5Share,
     trimToLimit: top && largestShare > STOCK_LIMIT ? Math.round((top.value ?? 0) - (STOCK_LIMIT / 100) * total) : 0,
-    // With only a few stocks the shares are large by construction, so the flags need at least 6 names to mean anything.
-    flags: { stock: stocks.length >= 6 && largestShare > STOCK_LIMIT, top5: stocks.length >= 6 && top5Share > TOP5_LIMIT },
+    flags: { stock: stocks.length >= MIN_STOCKS && largestShare > STOCK_LIMIT, top5: stocks.length >= MIN_STOCKS_TOP5 && top5Share > TOP5_LIMIT },
   };
 }

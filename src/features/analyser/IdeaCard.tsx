@@ -1,4 +1,4 @@
-import { BellOff, Check, Clock, ShieldCheck, TrendingDown, X, type LucideIcon } from "lucide-react";
+import { BellOff, Check, ChartLine, Clock, Layers, Scale, ShieldCheck, TrendingDown, X, type LucideIcon } from "lucide-react";
 import { InfoHead } from "@/components/InfoHead";
 import { Amount } from "@/components/Amount";
 import { formatDate, formatINRWhole } from "@/lib/format";
@@ -10,6 +10,9 @@ const ICON: Record<IdeaKind, { icon: LucideIcon; badge: string; label: string }>
   harvest: { icon: ShieldCheck, badge: "badge-gain", label: "Tax" },
   wait: { icon: Clock, badge: "badge-warn", label: "Tax" },
   loss: { icon: TrendingDown, badge: "badge-gain", label: "Tax" },
+  fund: { icon: ChartLine, badge: "badge-warn", label: "Fund" },
+  mix: { icon: Scale, badge: "badge-warn", label: "Mix" },
+  spread: { icon: Layers, badge: "badge-warn", label: "Spread" },
 };
 
 const STATUS_TEXT: Record<IdeaStatus, string> = { done: "Marked done", snoozed: "Snoozed", dismissed: "Dismissed" };
@@ -31,10 +34,19 @@ export function IdeaCard({ idea, hidden }: { idea: Idea; hidden?: { status: Idea
       </div>
 
       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 rounded-lg bg-surface2 px-3 py-2.5">
-        <span className="t-label">Estimated saving</span>
-        <span className="t-kpi num text-gain">
-          <Amount>{formatINRWhole(idea.impact)}</Amount> <span className="t-caption">{idea.impactNote}</span>
-        </span>
+        {idea.signal ? (
+          <>
+            <span className="t-label">Signal</span>
+            <span className="t-body-strong num">{idea.signal}</span>
+          </>
+        ) : (
+          <>
+            <span className="t-label">Estimated saving</span>
+            <span className="t-kpi num text-gain">
+              <Amount>{formatINRWhole(idea.impact)}</Amount> <span className="t-caption">{idea.impactNote}</span>
+            </span>
+          </>
+        )}
       </div>
 
       <details className="mt-3">

@@ -7,7 +7,7 @@ import { formatDate, formatINRWhole, formatQty, formatRate } from "../../lib/for
 import type { Position, PositionLot } from "./positions";
 import { simulatedSales, taxChangeIfSold, type FyTax } from "./tax";
 
-export type IdeaKind = "harvest" | "wait" | "loss";
+export type IdeaKind = "harvest" | "wait" | "loss" | "fund" | "mix" | "spread";
 
 export interface IdeaDetail {
   label: string;
@@ -21,9 +21,12 @@ export interface Idea {
   key: string;
   kind: IdeaKind;
   title: string;
-  /** Rupees the user could save, estimated. */
+  /** Rupees the user could save, estimated. Zero for a signal idea, which has no rupee saving. */
   impact: number;
-  impactNote: string;
+  /** What a signal idea (fund, mix, spread) says in place of a saving, for example "About ₹40,000 to move". */
+  signal?: string;
+  /** Said after the saving, for example "future tax saved". Not used by signal ideas. */
+  impactNote?: string;
   why: string;
   details: IdeaDetail[];
 }
