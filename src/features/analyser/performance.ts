@@ -99,3 +99,37 @@ export function concentration(positions: Position[]): Concentration {
     equityHoldings: inv.filter((p) => ASSET_RULES[p.type].exposure === "Equity").length,
   };
 }
+
+export type Measure = "return" | "xirr" | "gain";
+export type RankedRow = CategoryRow & { rank: number | null };
+
+/**
+ * Orders categories by the chosen measure and numbers them. XIRR is the rank (it counts when money went in and what was
+ * already sold). A category with no value for the measure (under 90 days of history, or real estate) is not ranked and
+ * is listed apart. Gain only shows size, so it is sorted but never numbered. If no category has an XIRR, Return % ranks
+ * instead and `fellBack` says so.
+ */
+export function rankCategories(
+  rows: CategoryRow[],
+  measure: Measure,
+): { ranked: RankedRow[]; unranked: CategoryRow[]; measure: Measure; fellBack: boolean } {
+  const value = (r: CategoryRow, m: Measure) => (m === "return" ? r.returnPct : m === "xirr" ? r.xirr : r.gain);
+  if (measure === "gain") {
+    const sorted = [...rows].sort((a, b) => b.gain - a.gain);
+    return { ranked: sorted.map((r) => ({ ...r, rank: null })), unranked: [], measure, fellBack: false };
+  }
+  let use = measure;
+  let fellBack = false;
+  if (use === "xirr" && rows.length > 0 && !rows.some((r) => r.xirr !== null)) {
+    use = "return";
+    fellBack = true;
+  }
+  const ok = rows.filter((r) => value(r, use) !== null);
+  const sorted = [...ok].sort((a, b) => (value(b, use) as number) - (value(a, use) as number) || b.value - a.value);
+  return {
+    ranked: sorted.map((r, i) => ({ ...r, rank: i + 1 })),
+    unranked: rows.filter((r) => value(r, use) === null),
+    measure: use,
+    fellBack,
+  };
+}

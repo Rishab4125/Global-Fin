@@ -59,7 +59,8 @@ main{max-width:1152px;margin:0 auto;padding:16px 16px calc(6rem + env(safe-area-
 .btn:hover{background:var(--primary-strong)}.btn.ghost{background:var(--surface);color:var(--ink);border-color:var(--line)}.btn.ghost:hover{background:var(--surface2)}
 .btn.sm{height:34px;padding:0 12px;font-size:.8125rem}.btn.text{background:none;color:var(--muted);padding:0 8px;border:0}.btn.text:hover{background:var(--surface2)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px;min-width:0}
-.ihead{display:flex;align-items:center;gap:2px;min-width:0}.ihead .ib{width:32px;height:32px;margin:-6px 0;border:0;background:none;color:var(--muted);border-radius:50%;display:grid;place-items:center;cursor:pointer;flex:none}.ihead .ib:hover,.ihead .ib.on{color:var(--primary)}.itext{color:var(--muted);font-size:.8125rem;margin:6px 0 10px;line-height:1.45}.chk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.chk label{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.8125rem;cursor:pointer}.chk label.on{border-color:var(--primary);background:var(--soft)}@media(max-width:520px){.chk{grid-template-columns:1fr}}
+.ihead{display:flex;align-items:center;gap:2px;min-width:0}.ihead .ib{width:32px;height:32px;margin:-6px 0;border:0;background:none;color:var(--muted);border-radius:50%;display:grid;place-items:center;cursor:pointer;flex:none}.ihead .ib:hover,.ihead .ib.on{color:var(--primary)}.itext{color:var(--muted);font-size:.8125rem;margin:6px 0 10px;line-height:1.45}.chk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.chk label{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.8125rem;cursor:pointer}.chk input{width:auto;height:auto;flex:none;margin:0}.chk label.on{border-color:var(--primary);background:var(--soft)}@media(max-width:520px){.chk{grid-template-columns:1fr}}
+.badge.ex{background:var(--primary);color:#fff}.fund{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;background:var(--surface)}.fund .g3{margin:10px 0 4px}.peer{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:10px 0;border-top:1px solid var(--line)}.spbar{display:grid;grid-template-columns:110px 1fr 44px;gap:10px;align-items:center;margin:8px 0}
 .card h3{margin-bottom:2px}.card .sub{color:var(--muted);font-size:.8125rem;margin-bottom:12px}
 .card.hero{background:linear-gradient(160deg,var(--soft),var(--surface) 70%);border-color:color-mix(in srgb,var(--primary) 30%,var(--line))}
 .badge{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 8px;font-size:.75rem;font-weight:500;background:var(--surface2);color:var(--muted);white-space:nowrap}
@@ -219,7 +220,9 @@ const H=[
  {id:10,name:'SGB 2023-24 Series III',cat:'Metals',exp:'Gold',plat:'Zerodha',cur:7900,day:.2,xirr:13.7,thr:12,rs:.3,rl:.125,lots:[['2024-02-15',10,6200]]},
  {id:11,name:'Bitcoin',cat:'Crypto',exp:'Crypto',plat:'CoinDCX',cur:6200000,day:2.1,xirr:14.8,vda:1,lots:[['2025-08-09',.0125,5400000]]},
  {id:12,name:'PPF',cat:'Govt schemes',exp:'Debt',plat:'SBI',cur:468000,day:0,xirr:7.1,manual:'2026-09-15',lots:[['2021-04-01',1,350000]]},
- {id:13,name:'Plot 12, Sector 5',cat:'Real Estate',exp:'Real estate',plat:'Self / locker',cur:2900000,day:0,xirr:2.5,thr:24,rs:.3,rl:.125,manual:'2026-04-30',lots:[['2020-08-20',1,2500000]]}
+ {id:13,name:'Plot 12, Sector 5',cat:'Real Estate',exp:'Real estate',plat:'Self / locker',cur:2900000,day:0,xirr:2.5,thr:24,rs:.3,rl:.125,manual:'2026-04-30',lots:[['2020-08-20',1,2500000]]},
+ {id:14,name:'Nippon India Small Cap Fund (Direct)',cat:'Mutual Funds',exp:'Equity',plat:'Groww',cur:168,day:.9,xirr:24.2,thr:12,rs:.2,rl:.125,elig:1,plan:'Direct',lots:[['2023-03-10',250,95]]},
+ {id:15,name:'HDFC Flexi Cap Fund (Direct)',cat:'Mutual Funds',exp:'Equity',plat:'Groww',cur:1850,day:.3,xirr:12.0,thr:12,rs:.2,rl:.125,elig:1,plan:'Direct',lots:[['2024-01-08',30,1520]]}
 ];
 H.forEach(h=>{
  h.qty=h.lots.reduce((a,l)=>a+l[1],0);h.cost=h.lots.reduce((a,l)=>a+l[1]*l[2],0);
@@ -231,6 +234,17 @@ H.forEach(h=>{
  h.turn=h.ls.filter(l=>l.days>0&&l.days<=30&&l.g>0);
  h.term=!h.thr?'':h.ls.every(l=>l.isLong)?'LTCG':h.ls.some(l=>l.isLong)?'Mixed':'STCG';
 });
+/* Fund facts (sample data). rank/of = the fund's 3-year return rank among Direct Growth funds in the same AMFI category. */
+const FM={
+ 6:{sub:'Flexi Cap Fund',r1:21.4,r3:18.4,r5:20.6,rank:7,of:24,med3:17.1,yrs:9,peers:[]},
+ 7:{sub:'Mid Cap Fund',r1:14.2,r3:16.2,r5:19.8,rank:23,of:28,med3:21.0,yrs:12,peers:[['Motilal Oswal Midcap Fund (Direct)',17.9,26.1,25.4],['HDFC Mid-Cap Opportunities Fund (Direct)',16.8,24.3,24.9],['Kotak Emerging Equity Fund (Direct)',15.9,23.0,23.8]]},
+ 14:{sub:'Small Cap Fund',r1:19.8,r3:29.5,r5:31.0,rank:2,of:26,med3:24.1,yrs:11,peers:[]},
+ 15:{sub:'Flexi Cap Fund',r1:17.5,r3:17.0,r5:18.9,rank:14,of:24,med3:17.1,yrs:10,peers:[['JM Flexi Cap Fund (Direct)',22.4,20.8,21.6],['Franklin India Flexi Cap Fund (Direct)',19.1,19.9,20.2],['Kotak Flexi Cap Fund (Direct)',18.3,19.2,19.5]]}
+};
+const rate=f=>{const q=f.rank/f.of;return q<=.25?'Excellent':q<=.5?'Good':q<=.75?'Average':'Poor'};
+const RTONE={Excellent:'ex',Good:'g',Average:'w',Poor:'l'};
+/* Tax if the whole holding were sold today (equity rules), from the lots; used for switch and trim costs. */
+const saleTax=(h,frac=1)=>Math.round((Math.max(h.ltg-REM,0)*.125+Math.max(h.stg,0)*.2)*CESS*frac);
 /* Holdings with no price or manual value yet: shown in the list, left out of every total, and counted in the footer. */
 const UNVALUED=[
  {id:101,name:'Satin Finserv (bond)',cat:'Bonds',plat:'Self / locker',cost:100000},
@@ -303,27 +317,41 @@ function buildRecs(){
  if(churn.length){const g=sum(churn,x=>x.g);out.push({id:'c-churn',t:'Costs',ic:'scale',tone:'w',pr:7,
   title:`${churn.length} short-term sale this FY was taxed at 20%`,impact:Math.round(g*.075*CESS),il:'extra tax vs long-term',
   why:`Short-term equity gains of ${inr(g)} cost 7.5 percentage points more than long-term gains. Holding past 12 months next time avoids it.`,act:'View trades',det:churn.map(x=>[x.n+' · '+dm(x.d),'gain '+inr(x.g)])})}
- // Performance: underperforming MF + peers
- L.filter(h=>h.med3&&h.r3<h.med3-3).forEach(h=>{
-  const g=Math.max(h.unr,0);
+ // Performance: Average or Poor fund + peers in the same category
+ L.filter(h=>FM[h.id]&&FM[h.id].peers.length&&['Average','Poor'].includes(rate(FM[h.id]))).forEach(h=>{const f=FM[h.id],r=rate(f);
   out.push({id:'p-mf-'+h.id,t:'Performance',ic:'trend',tone:'l',pr:4,
-   title:`${h.name} trails its category by ${(h.med3-h.r3).toFixed(1)} pts over 3 years`,
-   impact:null,il:'',tag:`3Y ${h.r3}% vs median ${h.med3}%`,
-   why:`Same-category funds with higher 3-year returns are listed below. Past returns do not predict future ones. Switching ${g<=REM?'would be tax-free: your gain of '+inr(g)+' fits in the exemption left':'would be taxed on your gain of '+inr(g)}.`,
-   act:'Compare funds',det:[['Your fund (Regular)','3Y '+h.r3+'%'],['Category median','3Y '+h.med3+'%'],['Motilal Oswal Midcap (Direct)','3Y 26.1%'],['HDFC Mid-Cap Opportunities (Direct)','3Y 24.3%'],['Kotak Emerging Equity (Direct)','3Y 23.0%'],['Source','AMFI NAV history, category per AMFI']]})});
+   title:`${h.name} is rated ${r}: rank ${f.rank} of ${f.of} in ${f.sub}s over 3 years`,
+   impact:null,il:'',tag:`3Y ${f.r3}% vs median ${f.med3}%`,
+   why:`Funds in the same category with higher 3-year returns are listed below. Past returns do not predict future ones. Switching would cost about ${inr(saleTax(h))} in tax today.`,
+   act:'Compare funds',det:[['Your fund','3Y '+f.r3+'%'],['Category median','3Y '+f.med3+'%']].concat(f.peers.map(p=>[p[0],'3Y '+p[2]+'%'])).concat([['Tax to switch today',inr(saleTax(h))],['Source','AMFI category, mfapi.in NAV history']])})});
  L.filter(h=>h.plan==='Regular').forEach(h=>{const c=h.val*(h.er-h.erd)/100;
   out.push({id:'p-direct-'+h.id,t:'Performance',ic:'coin',tone:'',pr:5,
    title:`Direct plan of ${h.name.replace(' (Regular)','')} costs ${(h.er-h.erd).toFixed(2)}% less a year`,
    impact:Math.round(c),il:'saved per year, growing',
    why:`Expense ratio is ${h.er}% in the Regular plan against ${h.erd}% in the Direct plan. The gap compounds as the corpus grows.`,act:'See details',
    det:[['Regular plan expense ratio',h.er+'%'],['Direct plan expense ratio',h.erd+'%'],['Current value',inr(h.val)],['Extra cost per year',inr(c)],['Switching tax',h.unr<=REM?'₹0 (inside exemption)':'on gain '+inr(h.unr)]]})});
- // Risk: allocation drift (liquid portfolio)
- const al=alloc();const d=al.rows.find(r=>r.k==='Equity');
- if(Math.abs(d.a-d.t)>=10)out.push({id:'r-drift',t:'Risk',ic:'scale',tone:'w',pr:6,
-  title:`Equity is ${d.a.toFixed(0)}% of your investments, target ${d.t}% for a ${PROFILE} profile`,
-  impact:null,il:'',tag:`${Math.abs(d.a-d.t).toFixed(0)} pts ${d.a<d.t?'below':'above'} target`,
-  why:`${d.a<d.t?'Directing new money to equity funds would close the gap without selling anything. Within equity, compare large, mid and small cap shares against your risk comfort.':'Consider moving new money to debt or gold to get back to target.'}`,
-  act:'See allocation',det:al.rows.map(r=>[r.k,`${r.a.toFixed(0)}% now · ${r.t}% target`])});
+ // Mix: switch category when the mix is away from the reference
+ const al=alloc();const over=al.rows.filter(r=>r.a-r.t>=10),under=al.rows.filter(r=>r.t-r.a>=10);
+ if(over.length||under.length){
+  const move=Math.round(Math.min(sum(over,r=>r.a-r.t)||1e9,sum(under,r=>r.t-r.a)||1e9)/100*al.tot);
+  const cheap=h=>h.exp==='Debt'?(h.cat==='Fixed Deposits'?['Interest is taxed as income; leaving early may cost a penalty',2]:['Locked in until maturity, cannot be trimmed',3]):(h.unr<0?['At a loss, so selling can lower tax',0]:['Tax if all sold '+inr(saleTax(h)),1]);
+  const trims=over.flatMap(o=>H.filter(h=>h.exp===o.k&&h.cat!=='Real Estate')).map(h=>({h,c:cheap(h)})).sort((a,b)=>a.c[1]-b.c[1]).slice(0,4);
+  out.push({id:'r-drift',t:'Mix',ic:'scale',tone:'w',pr:6,
+   title:`${over.length?over.map(o=>o.k+' is '+(o.a-o.t).toFixed(0)+' pts above'):''}${over.length&&under.length?', ':''}${under.length?under.map(o=>o.k+' is '+(o.t-o.a).toFixed(0)+' pts below'):''} your ${PROFILE} reference`,
+   impact:null,il:'',tag:`About ${inr(move)} to move`,
+   why:`${under.length?'Pointing new money at '+under.map(o=>o.k.toLowerCase()).join(' and ')+' first closes the gap without selling anything. ':''}${over.length?'If you rebalance by selling, the holdings below in '+over.map(o=>o.k.toLowerCase()).join(' and ')+' are listed cheapest to trim first.':''} This shows the direction, not a product; fund comparisons are on the Funds tab.`,
+   act:'See the working',det:al.rows.map(r=>[r.k,`${r.a.toFixed(0)}% now · ${r.t}% reference`]).concat([['About to move',inr(move)]]).concat(trims.map(x=>[x.h.name,x.c[0]]))})}
+ // Spread: concentration inside a category
+ const sd=spreadData(H.filter(h=>h.exp!=='Real estate'));
+ if(sd.top&&sd.topShare>15){const trim=Math.round(sd.top.val-.15*sd.sTot);
+  out.push({id:'s-stock',t:'Spread',ic:'info',tone:'l',pr:6.5,
+   title:`${sd.top.name} is ${sd.topShare.toFixed(0)}% of your listed stocks`,impact:null,il:'',tag:`${sd.topShare.toFixed(0)}% against 15% limit`,
+   why:`One company decides a large part of your equity result. Spreading across more holdings lowers the damage if it falls. Selling and buying elsewhere can create tax, shown below.`,
+   act:'See the working',det:[['Largest stock',sd.top.name+' · '+inr(sd.top.val)],['Top 5 stocks',sd.top5.toFixed(0)+'% of listed stocks'],['To reach 15%','trim about '+inr(trim)],['Tax on that trim',inr(saleTax(sd.top,trim/sd.top.val))]]})}
+ sd.subs.filter(x=>x.list.length>1).forEach(x=>out.push({id:'s-over-'+x.n,t:'Spread',ic:'info',tone:'',pr:6.6,
+  title:`You hold ${x.list.length} ${x.n}s: likely overlap`,impact:null,il:'',tag:'Same category',
+  why:`Funds in the same category usually own many of the same shares, so a second one adds cost and paperwork without much extra spread. Exact overlap needs each fund's portfolio file; this is an estimate from the category.`,
+  act:'See the working',det:x.list.map(h=>[h.name,inr(h.val)+' · 3Y '+FM[h.id].r3+'%']).concat([['Idea','Keep one, or move one to a different category']])}));
  // Risk: real estate concentration
  const re=NW()?sum(L.filter(h=>h.exp==='Real estate'),h=>h.val)/sum(L,h=>h.val)*100:0;
  if(re>40)out.push({id:'r-conc',t:'Risk',ic:'info',tone:'l',pr:8,
@@ -370,7 +398,7 @@ const ATYPES=['All','Buy','Sell','Dividend','Interest','Bonus','Split','Maturity
 const AICON={Buy:['down','g'],Sell:['up','l'],Dividend:['coin','w'],Interest:['coin','w'],Bonus:['gift','g'],Split:['split',''],Maturity:['cal','g'],'Value update':['edit',''],Import:['upload','']};
 
 /* ---------- state + nav ---------- */
-const S={inv:{Equity:true,Debt:true,Gold:true,Crypto:true},te:'Gains',route:'home',bm:'Nifty 50',cm:'Return %',seg:'Performance',per:'1Y',mix:'Category',fy:CURFY,hq:'',hsort:'val',hterm:'All',atype:'All',asrc:'All',aq:'',open:{},rexp:{}};
+const S={inv:{Equity:true,Debt:true,Gold:true,Crypto:true},te:'Gains',route:'home',bm:'Nifty 50',cm:'XIRR',fr:'All',fo:{},seg:'Performance',per:'1Y',mix:'Category',fy:CURFY,hq:'',hsort:'val',hterm:'All',atype:'All',asrc:'All',aq:'',open:{},rexp:{}};
 const NAV=[{id:'home',l:'Home',i:'home'},{id:'holdings',l:'Holdings',i:'brief'},{id:'analyser',l:'Analyser',i:'chart',star:1},{id:'activity',l:'Activity',i:'swap'}];
 function nav(){
  const b=n=>`<li><button class="${S.route===n.id?'on':''} ${n.star?'star':''}" onclick="go('${n.id}')"><span class="pill">${ico(n.i)}</span>${n.l}</button></li>`;
@@ -518,10 +546,10 @@ function openHolding(id){const h=H.find(x=>x.id===id);
 
 /* ---------- ANALYSER ---------- */
 function analyser(){
- const body={Performance:perf,Tax:taxTab,Costs:costs,Recommendations:recsTab}[S.seg]();
+ const body={Performance:perf,Tax:taxTab,Costs:costs,Funds:fundsTab,Recommendations:recsTab}[S.seg]();
  const n=live().length;
  return `<div class="ph"><div><h1 class="t-page">Analyser</h1><p class="t-cap">Performance, tax and costs in one place</p></div></div>
- <div class="sticky"><div class="seg full" style="display:flex">${['Performance','Tax','Costs','Recommendations'].map(s=>`<button class="${S.seg===s?'on':''}" onclick="set('seg','${s}')">${s==='Recommendations'?'Ideas'+(n?` <span class="badge w" style="padding:0 6px">${n}</span>`:''):s}</button>`).join('')}</div></div>
+ <div class="sticky"><div class="seg full" style="display:flex">${['Performance','Tax','Costs','Funds','Recommendations'].map(s=>`<button class="${S.seg===s?'on':''}" onclick="set('seg','${s}')">${s==='Recommendations'?'Ideas'+(n?` <span class="badge w" style="padding:0 6px">${n}</span>`:''):s}</button>`).join('')}</div></div>
  ${body}`}
 const PORT={'3Y':13.1,'5Y':12.2,'All':11.4};
 const BENCH={'Nifty 50':{'1Y':9.8,'3Y':12.4,'5Y':13.0,'All':11.9},'Nifty 500':{'1Y':11.2,'3Y':14.1,'5Y':14.6,'All':12.8},'Nifty Midcap 150':{'1Y':15.6,'3Y':21.3,'5Y':22.4,'All':16.9},'Nifty Smallcap 250':{'1Y':13.1,'3Y':23.8,'5Y':24.5,'All':15.2},'Sensex':{'1Y':9.1,'3Y':11.9,'5Y':12.6,'All':11.5}};
@@ -534,7 +562,7 @@ function perf(){
  const bn=BENCH[S.bm]['1Y'];
  const since=LX.flatMap(h=>h.lots.map(l=>l[0])).sort()[0];
  const gap=xi-bn;
- const byCat=Object.keys(CATCOL).map(c=>{const a=L.filter(h=>h.cat===c);return{n:c,v:sum(a,h=>h.unr),w:sum(a,h=>h.val),inv:sum(a,h=>h.cost),x:sum(a,h=>h.xirr*h.val)/(sum(a,h=>h.val)||1)}}).filter(x=>x.w>0).map(x=>({...x,r:x.v/x.inv*100})).sort((a,b)=>b.r-a.r);
+ const byCat=Object.keys(CATCOL).map(c=>{const a=L.filter(h=>h.cat===c);return{n:c,v:sum(a,h=>h.unr),w:sum(a,h=>h.val),inv:sum(a,h=>h.cost),x:sum(a,h=>h.xirr*h.val)/(sum(a,h=>h.val)||1)}}).filter(x=>x.w>0).map(x=>({...x,r:x.v/x.inv*100,un:x.n==='Real Estate'})).sort((a,b)=>b.r-a.r);
  const topc=[...L].filter(h=>h.unr>0).sort((a,b)=>b.unr-a.unr).slice(0,3);
  const botc=[...L].filter(h=>h.unr<0).sort((a,b)=>a.unr-b.unr).slice(0,3);
  const clist=(arr,empty)=>arr.length?arr.map(h=>`<div class="row" style="padding:9px 0;border-bottom:1px solid var(--line)"><div class="t-strong trunc">${h.name}</div><div style="text-align:right">${amt(sinr(h.unr),'t-strong '+cls(h.unr))}<div class="t-cap ${cls(h.unr)}">${pct(h.unrp)}</div></div></div>`).join(''):`<p class="t-cap">${empty}</p>`;
@@ -552,9 +580,9 @@ function perf(){
   <div class="bar" style="grid-template-columns:84px 1fr 52px"><span class="t-label trunc">${S.bm}</span><div class="track"><div class="fill mut" style="width:${Math.abs(bn)/cap*100}%"></div></div><span class="t-strong num">${pct(bn)}</span></div>
   <p class="t-cap ix">Your return counts every purchase, sale and dividend on its date. The comparison puts the same money in and out of ${PROXY[S.bm]} on the same days. Real estate is left out, and so are holdings with no value yet.</p></div>
  <div class="card"><div class="row"><div><h3 class="t-title">Return by category</h3><p class="sub" style="margin:0">Measured against the money you put in, so a big holding does not hide a weak one.</p></div></div>
-   <div style="margin:12px 0">${seg(['Return %','XIRR','₹ Gain'],S.cm,"set.bind(null,'cm')",true)}</div>
+   <div style="margin:12px 0">${seg(['XIRR','Return %','₹ Gain'],S.cm,"set.bind(null,'cm')",true)}</div>
    ${catRows(byCat)}
-   <p class="t-cap ix" style="margin-top:6px">Return % is the gain on what you hold now. XIRR also counts what you already sold and dividends, and weighs when each rupee went in, so it is the fairer way to compare categories. A dash means it cannot be worked out, such as real estate.</p></div>
+   <p class="t-cap ix" style="margin-top:6px">Categories are ranked by XIRR by default. ₹ Gain only rewards the biggest holding, and Return % ignores when the money went in and what you already sold, so XIRR is the fairer rank. A category with under 90 days of history, or no annual return (such as real estate), is not ranked. Return % is the gain on what you hold now. XIRR also counts what you already sold and dividends, and weighs when each rupee went in, so it is the fairer way to compare categories. A dash means it cannot be worked out, such as real estate.</p></div>
  <div class="g2">
   <div class="card"><h3 class="t-title">What added most</h3><p class="sub">Biggest gains, in rupees.</p>${clist(topc,'No holding is in profit.')}</div>
   <div class="card"><h3 class="t-title">What cost most</h3><p class="sub">Biggest losses, in rupees.</p>${clist(botc,'No holding is at a loss.')}</div>
@@ -568,13 +596,50 @@ function perf(){
   <p class="t-cap">${PROFILE} is your profile.${INV_ALL()?'':' Reference covers '+INV.filter(k=>S.inv[k]).join(', ').toLowerCase()+' only.'} <a href="#" onclick="event.preventDefault();toast('Opens the questionnaire')" style="color:var(--primary);font-weight:600">Retake the questions</a></p></div>
  <div class="card"><h3 class="t-title">Concentration</h3><p class="sub">How much rides on a few holdings. Real estate is not counted.</p>
   <div class="g3"><div class="kcard"><p class="t-cap">Top 5 holdings</p><div class="t-kpi">${top5.toFixed(0)}%</div><p class="t-cap s">of your investments</p></div><div class="kcard"><p class="t-cap">Largest holding</p><div class="t-kpi">${(big.val/invTot*100).toFixed(0)}%</div><p class="t-cap s trunc">${big.name}</p></div><div class="kcard"><p class="t-cap">Shares and equity funds</p><div class="t-kpi">${eqs.length}</div><p class="t-cap s">holdings</p></div></div></div>
+ ${spreadCard(LX)}
  ${visU().length?`<p class="t-cap">${visU().length} ${visU().length===1?'holding has':'holdings have'} no price or value yet and ${visU().length===1?'is':'are'} left out of everything above. Add values on Holdings.</p>`:''}
  `}
 function catRows(rows){
- const m=S.cm,key=m==='Return %'?'r':m==='XIRR'?'x':'v';const mx=Math.max(...rows.map(r=>Math.abs(r[key])),1);
+ const m=S.cm,key=m==='Return %'?'r':m==='XIRR'?'x':'v';const ranked=rows.filter(r=>!r.un).sort((a,b)=>b[key]-a[key]);const unr=rows.filter(r=>r.un);
+ const mx=Math.max(...rows.map(r=>Math.abs(r[key])),1);
  const f=m==='₹ Gain'?(v=>compact(v)):(v=>pct(v));
- return rows.map(r=>`<div style="margin:12px 0"><div class="bar" style="margin:0 0 4px;grid-template-columns:104px 1fr 64px"><span class="t-label trunc">${r.n}</span><div class="track"><div class="fill ${r[key]<0?'neg':''}" style="width:${Math.abs(r[key])/mx*100}%"></div></div>${amt(f(r[key]),'t-strong '+cls(r[key]))}</div>
-  <div class="t-cap num">${amt(compact(r.inv))} in → ${amt(compact(r.w))} now · ${amt(sinr(r.v),cls(r.v))} · ${pct(r.r)} · XIRR ${pct(r.x)}</div></div>`).join('')}
+ const one=(r,i)=>`<div style="margin:12px 0"><div class="bar" style="margin:0 0 4px;grid-template-columns:104px 1fr 64px"><span class="t-label trunc">${m==='₹ Gain'?'':'#'+(i+1)+' '}${r.n}</span><div class="track"><div class="fill ${r[key]<0?'neg':''}" style="width:${Math.abs(r[key])/mx*100}%"></div></div>${amt(f(r[key]),'t-strong '+cls(r[key]))}</div>
+  <div class="t-cap num">${amt(compact(r.inv))} in → ${amt(compact(r.w))} now · ${amt(sinr(r.v),cls(r.v))} · ${pct(r.r)} · XIRR ${pct(r.x)}</div></div>`;
+ return (m==='₹ Gain'?'<p class="t-cap" style="margin:0 0 4px">₹ Gain shows size, not skill, so categories are not ranked on it.</p>':'')+ranked.map(one).join('')+
+  unr.map(r=>`<div style="margin:12px 0"><div class="row"><span class="t-label">${r.n}</span><span class="t-cap">Not ranked: no annual return can be worked out</span></div></div>`).join('')}
+function spreadData(LX){
+ const stocks=LX.filter(h=>h.cat==='Stocks & ETFs'&&h.exp==='Equity').sort((a,b)=>b.val-a.val),sTot=sum(stocks,h=>h.val)||1;
+ const funds=LX.filter(h=>FM[h.id]),fTot=sum(funds,h=>h.val)||1;
+ const subs={};funds.forEach(h=>{const k=FM[h.id].sub;(subs[k]=subs[k]||{n:k,v:0,list:[]});subs[k].v+=h.val;subs[k].list.push(h)});
+ return{stocks,sTot,top:stocks[0],topShare:stocks[0]?stocks[0].val/sTot*100:0,top5:sum(stocks.slice(0,5),h=>h.val)/sTot*100,funds,fTot,subs:Object.values(subs).sort((a,b)=>b.v-a.v)}}
+function spreadCard(LX){const d=spreadData(LX);if(!d.top)return '';
+ const flags=[];if(d.topShare>15)flags.push(`${d.top.name} is ${d.topShare.toFixed(0)}% of your listed stocks (above 15%)`);
+ d.subs.filter(x=>x.list.length>1).forEach(x=>flags.push(`${x.list.length} ${x.n}s: likely overlap`));
+ d.subs.filter(x=>/Small|Sector|Thematic/.test(x.n)&&x.v/d.fTot*100>40).forEach(x=>flags.push(`${x.n}s are ${(x.v/d.fTot*100).toFixed(0)}% of your equity funds`));
+ return `<div class="card"><h3 class="t-title">Spread within categories</h3><p class="sub">How evenly each category is spread, so one stock or one type of fund does not decide the result. Exact fund overlap needs the funds' portfolio files, so same-category funds are shown as likely overlap.</p>
+  <p class="t-label">Listed stocks</p>
+  <div class="spbar"><span class="t-cap trunc">Largest stock</span><div class="track"><div class="fill ${d.topShare>15?'alt':''}" style="width:${d.topShare}%"></div><div class="tick" style="left:15%"></div></div><span class="t-strong num">${d.topShare.toFixed(0)}%</span></div>
+  <div class="spbar"><span class="t-cap trunc">Top 5 stocks</span><div class="track"><div class="fill ${d.top5>60?'alt':''}" style="width:${d.top5}%"></div><div class="tick" style="left:60%"></div></div><span class="t-strong num">${d.top5.toFixed(0)}%</span></div>
+  <p class="t-label" style="margin-top:12px">Equity funds by AMFI category</p>
+  ${d.subs.map(x=>`<div class="spbar"><span class="t-cap trunc">${x.n}${x.list.length>1?' ×'+x.list.length:''}</span><div class="track"><div class="fill ${x.list.length>1?'alt':''}" style="width:${x.v/d.fTot*100}%"></div></div><span class="t-strong num">${(x.v/d.fTot*100).toFixed(0)}%</span></div>`).join('')}
+  ${flags.length?`<div class="note" style="margin-top:10px">${flags.map(f=>`<div style="display:flex;gap:8px;align-items:center;margin:3px 0">${ico('bulb',16)}<span>${f}</span></div>`).join('')}<a href="#" onclick="event.preventDefault();set('seg','Recommendations')" style="color:var(--primary);font-weight:600;font-size:.8125rem">See ideas to spread this out</a></div>`:'<p class="t-cap" style="margin-top:8px">Nothing is bunched up.</p>'}</div>`}
+function fundsTab(){
+ const L=vis().filter(h=>FM[h.id]);const rated=L.map(h=>({h,f:FM[h.id],r:rate(FM[h.id])}));
+ const cnt=k=>rated.filter(x=>x.r===k).length;const shown=rated.filter(x=>S.fr==='All'||x.r===S.fr);
+ return `
+ <div class="card hero"><p class="t-label">Your mutual funds, rated against their category</p><div class="t-hero">${rated.length} funds</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${['Excellent','Good','Average','Poor'].map(k=>`<span class="badge ${RTONE[k]}">${cnt(k)} ${k}</span>`).join('')}</div>
+  <p class="t-cap ix" style="margin-top:8px">Each fund's 3-year return is ranked among the Direct Growth funds in the same AMFI category: top quarter is Excellent, next Good, next Average, bottom quarter Poor. A fund under 3 years old uses 1 year, and under 1 year shows Too new. A category with under 8 funds shows Not enough peers. This is about the fund, not your timing. Past returns do not guarantee future returns.</p></div>
+ <div class="chips" style="margin-bottom:12px">${['All','Excellent','Good','Average','Poor'].map(c=>`<button class="chip ${S.fr===c?'on':''}" onclick="set('fr','${c}')">${c}${c==='All'?'':' · '+cnt(c)}</button>`).join('')}</div>
+ ${shown.map(({h,f,r})=>{const open=S.fo[h.id];const med=f.med3;
+  return `<div class="fund"><div class="row" style="align-items:flex-start"><div style="min-width:0"><div class="t-strong">${h.name}</div><div class="t-cap">Equity Scheme - ${f.sub} · ${h.plan} plan · ${inr(h.val)}</div></div><span class="badge ${RTONE[r]}">${r}</span></div>
+   <div class="g3"><div class="kcard"><p class="t-cap">1 year</p><div class="t-kpi">${pct(f.r1)}</div></div><div class="kcard"><p class="t-cap">3 years</p><div class="t-kpi">${pct(f.r3)}</div><p class="t-cap s">${f.r3>=med?'+':''}${(f.r3-med).toFixed(1)} vs median ${med}%</p></div><div class="kcard"><p class="t-cap">5 years</p><div class="t-kpi">${pct(f.r5)}</div></div></div>
+   <p class="t-cap">3-year rank ${f.rank} of ${f.of} in ${f.sub}s · fund data as of 3 Dec 2026${h.plan==='Regular'?' · Regular plan, rated with the category\'s Direct funds':''}</p>
+   ${f.peers.length&&(r==='Average'||r==='Poor')?`<button class="btn text sm" style="margin-top:6px" onclick="S.fo[${h.id}]=!S.fo[${h.id}];render(true)">${open?'Hide':'See'} peer funds</button>`:''}
+   ${open?`<div style="margin-top:6px">${f.peers.map(p=>`<div class="peer"><div><div class="t-strong">${p[0]}</div><div class="t-cap">1Y ${pct(p[1])} · 3Y ${pct(p[2])} · 5Y ${pct(p[3])}</div></div><div style="text-align:right"><div class="t-cap">Tax to switch</div><div class="t-strong num">${amt(inr(saleTax(h)))}</div></div></div>`).join('')}
+    <p class="t-cap" style="margin-top:8px">Same AMFI category, Direct Growth, with a 3-year return above your fund and at least 3 years of history. Not a ranking of the best funds and not a recommendation. Past returns do not guarantee future returns.</p></div>`:''}
+  </div>`}).join('')||'<div class="note">No funds with this rating.</div>'}
+ <p class="t-cap">Sample data. In the app, fund returns come from AMFI NAV history (mfapi.in), refreshed daily for the categories you hold.</p>`}
 function setProfile(p){PROFILE=p;render(true)}
 
 function taxTab(){
@@ -633,8 +698,8 @@ function recsTab(){
  const tx=sum(all.filter(r=>r.t==='Tax'&&!R.done[r.id]),r=>r.impact||0);
  const hid=Object.keys(R.dis).length+Object.keys(R.snz).length;
  return `
- <div class="card hero"><p class="t-label">You could save about</p><div class="t-hero">${amt(inr(tx),'gain')}</div><p class="t-cap" style="margin-top:6px">in tax across ${all.filter(r=>r.t==='Tax').length} ideas, plus ${all.filter(r=>r.t!=='Tax').length} on performance, cost and risk. Based on your holdings and FY ${CURFY} so far.</p></div>
- <div class="chips" style="margin-bottom:12px">${['All','Tax','Performance','Risk','Costs'].map(c=>`<button class="chip ${f===c?'on':''}" onclick="R.filt='${c}';render(true)">${c}${c==='All'?'':' · '+all.filter(r=>r.t===c).length}</button>`).join('')}</div>
+ <div class="card hero"><p class="t-label">You could save about</p><div class="t-hero">${amt(inr(tx),'gain')}</div><p class="t-cap" style="margin-top:6px">in tax across ${all.filter(r=>r.t==='Tax').length} ideas, plus ${all.filter(r=>r.t!=='Tax').length} on performance, mix, spread, cost and risk. Based on your holdings and FY ${CURFY} so far.</p></div>
+ <div class="chips" style="margin-bottom:12px">${['All','Tax','Performance','Mix','Spread','Risk','Costs'].map(c=>`<button class="chip ${f===c?'on':''}" onclick="R.filt='${c}';render(true)">${c}${c==='All'?'':' · '+all.filter(r=>r.t===c).length}</button>`).join('')}</div>
  ${L.map(recCard).join('')||'<div class="note">Nothing here right now. We recheck when prices or your holdings change.</div>'}
  ${hid?`<button class="btn text sm" onclick="R.dis={};R.snz={};render(true)">Show ${hid} hidden idea${hid>1?'s':''}</button>`:''}
  <div class="note" style="margin-top:8px"><b>Not investment advice.</b> These are calculations and observations from your own records and public fund data. Past returns do not guarantee future returns. Check with a tax professional before acting.</div>`}

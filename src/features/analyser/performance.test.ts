@@ -4,7 +4,7 @@ import type { SaleEvent } from "../../domain/gains";
 import type { AssetTypeId } from "../../domain/taxRules";
 import type { Valuation } from "../prices/valuation";
 import { buildAllocation, profileOf } from "./allocation";
-import { categoryRows, concentration, contributors } from "./performance";
+import { categoryRows, concentration, contributors, rankCategories, type CategoryRow } from "./performance";
 import { buildPositions } from "./positions";
 
 const TODAY = "2026-12-02";
@@ -122,5 +122,43 @@ describe("allocation", () => {
     const a = buildAllocation([], "Balanced");
     expect(a.total).toBe(0);
     expect(a.rows.every((r) => r.actual === 0 && !r.flagged)).toBe(true);
+  });
+});
+
+describe("rankCategories", () => {
+  const row = (category: string, value: number, returnPct: number | null, xirr: number | null, gain = 0): CategoryRow => ({
+    category, holdings: 1, invested: value, value, gain, returnPct, xirr, share: 0,
+  });
+  const rows = [row("Stocks", 500, 10, 12, 50), row("Funds", 300, 30, 9, 90), row("Property", 900, 5, null, 400), row("Crypto", 100, 40, 25, 40)];
+
+  it("ranks by XIRR and lists categories without one apart", () => {
+    const r = rankCategories(rows, "xirr");
+    expect(r.ranked.map((x) => [x.category, x.rank])).toEqual([["Crypto", 1], ["Stocks", 2], ["Funds", 3]]);
+    expect(r.unranked.map((x) => x.category)).toEqual(["Property"]);
+    expect(r.fellBack).toBe(false);
+  });
+
+  it("ranks by Return % when asked", () => {
+    expect(rankCategories(rows, "return").ranked.map((x) => x.category)).toEqual(["Crypto", "Funds", "Stocks", "Property"]);
+  });
+
+  it("sorts by gain but never numbers it", () => {
+    const r = rankCategories(rows, "gain");
+    expect(r.ranked.map((x) => x.category)).toEqual(["Property", "Funds", "Stocks", "Crypto"]);
+    expect(r.ranked.every((x) => x.rank === null)).toBe(true);
+    expect(r.unranked).toEqual([]);
+  });
+
+  it("falls back to Return % when no category has an XIRR", () => {
+    const r = rankCategories(rows.map((x) => ({ ...x, xirr: null })), "xirr");
+    expect(r.fellBack).toBe(true);
+    expect(r.measure).toBe("return");
+    expect(r.ranked[0].category).toBe("Crypto");
+  });
+
+  it("breaks ties with the larger category first and handles no rows", () => {
+    const tie = rankCategories([row("Small", 100, 5, 10), row("Big", 900, 5, 10)], "xirr");
+    expect(tie.ranked.map((x) => x.category)).toEqual(["Big", "Small"]);
+    expect(rankCategories([], "xirr")).toEqual({ ranked: [], unranked: [], measure: "xirr", fellBack: false });
   });
 });

@@ -169,12 +169,13 @@ Four segments in one row: **Performance · Tax · Costs · Ideas** (with a count
 | Block | What it shows | Notes |
 |---|---|---|
 | Your return vs benchmark | Your XIRR since the first investment, and what the **same money, put in and taken out on the same days, would have earned in the benchmark**, with the gap in points | Excludes real estate and holdings with no value. **Dropdown, default Nifty 50**: Nifty 50, Nifty 500, Nifty Midcap 150, Nifty Smallcap 250, Sensex. The benchmark is a Direct Growth index fund's NAV history, which reinvests dividends and costs about 0.2% a year. If that fund is younger than the first investment, the card says so instead of showing a number |
-| **Return by category** | One row per category with a metric toggle: **Return %** (default), **XIRR**, **₹ Gain**. Under each bar: "₹ invested → ₹ now · ₹ gain · % · XIRR" | Ranked by the chosen metric. Compares categories fairly because it is measured against money invested, not profit alone |
+| **Return by category** | One row per category with a **Rank by** switch: **XIRR** (default), **Return %**, **₹ Gain**. Rank numbers (#1, #2 ...) sit beside each row except under ₹ Gain. Under each bar: "₹ invested → ₹ now · ₹ gain · % · XIRR" | **Ranked by XIRR** (see the rule below). A category with under 90 days of history or no annual return (real estate) is not ranked and is listed underneath with the reason. ₹ Gain is a size view and is never ranked. |
 | What drove your gains | Biggest contributors and drags in ₹, with each holding's return % beneath | Top 3 and bottom 2 |
 | Allocation vs target | Equity, Debt, Gold, Crypto actual vs target, for Conservative, Balanced or Aggressive. Real estate excluded | Amber when 10 or more points from target |
 | Concentration | Top-5 share, largest holding and its share, number of equity names | Flags in Ideas, not here |
+| **Spread within categories** (phase 2) | Inside listed stocks: largest stock and top 5 as a share of listed stocks, with the 15% and 60% marks. Inside equity funds: share by AMFI category, with funds in the same category counted | Flags when triggered and links to the Spread ideas. See 6.8 |
 
-**Why Return % by default:** ₹ gain favours big positions, not good ones. A ₹4L gain on property says little next to a 27% return on funds. XIRR is shown because two categories with the same Return % can differ a lot if one was bought recently.
+**Which measure ranks the categories (decided 2026-12-04): XIRR.** ₹ Gain only rewards the biggest holding, so a ₹4L gain on property says little next to a 27% return on funds. Return % fixes the size problem but ignores when each rupee went in and what was already sold, so two categories with the same Return % can differ a lot if one was bought recently. XIRR counts the dates of every purchase, sale and dividend, so it is the fairest single number to rank on. Rules: rank only categories with at least 90 days of history (`MIN_XIRR_DAYS`); if no category qualifies, rank by Return %; ties keep the larger category first. Return % and ₹ Gain stay one tap away. Why this is shown: an (i) on the card.
 
 #### 5.3.2 Tax
 Filter: financial year (current and previous).
@@ -210,6 +211,20 @@ See section 6 for the engine. Screen layout:
 3. Idea cards, sorted by rupee impact, then priority.
 4. "Show N hidden ideas" if any were dismissed or snoozed.
 5. Disclaimer, always visible at the bottom (section 6.6).
+
+#### 5.3.5 Funds (phase 2)
+A new Analyser segment, between Costs and Ideas: **Performance, Tax, Costs, Funds, Ideas.** It rates each mutual fund the user holds against its own category. Full rules in 6.8.
+
+| Block | What it shows | Notes |
+|---|---|---|
+| Summary | "N funds" with a count of Excellent, Good, Average and Poor | (i) explains the rating rule |
+| Rating filter | All, Excellent, Good, Average, Poor | Counts on each chip |
+| Fund card | Name, AMFI category, plan (Direct or Regular), value, **rating badge**, 1Y, 3Y and 5Y returns, the 3Y gap to the category median, "3-year rank 14 of 24", data date | Regular plans are rated against the category's Direct funds and say so |
+| Peer funds | On Average and Poor funds: "See peer funds" opens up to 3 funds with their 1Y, 3Y, 5Y and the **tax to switch** from the user's fund | Same category, Direct Growth, higher 3Y return, at least 3 years of history. Never "best" or "top pick" |
+| Footer | "Past returns do not guarantee future returns. Not a recommendation" | Always visible with the peer list |
+
+States: Excellent (strong green), Good (green), Average (amber), Poor (red); also **Too new** (under 1 year), **Not enough peers** (category under 8 funds) and **Data not available** (history could not be fetched), all neutral and never guessed.
+
 
 ### 5.4 Activity: everything that happened
 
@@ -269,12 +284,16 @@ Notes
 
 | ID | Idea | Trigger | Impact | User sees |
 |---|---|---|---|---|
-| P1 | **Fund lagging its category** | Fund's 3-year return is 3 or more points below the median of its AMFI category | Signal ("3Y 16.2% vs median 21.0%"), plus switching tax from T1 logic | List of higher-return funds in the same category, with "Past returns do not guarantee future returns" |
+| P1 | **Fund lagging its category** (rating and peers specified in 6.8) | Fund's 3-year return is 3 or more points below the median of its AMFI category | Signal ("3Y 16.2% vs median 21.0%"), plus switching tax from T1 logic | List of higher-return funds in the same category, with "Past returns do not guarantee future returns" |
 | P2 | **Direct plan costs less** | Regular plan held, a Direct plan of the same scheme exists | `value × (Regular expense ratio − Direct expense ratio)` per year | "Direct plan of X costs 1.07% less a year, about ₹617 now" |
 | P3 | **Allocation off target** | Any of Equity, Debt, Gold, Crypto is 10 or more points from the target for the user's risk profile (real estate excluded) | Signal | "Equity is 33% of your investments, target 50% for a Balanced profile" with a direction, not a product |
 | P4 | **One asset dominates** | Any single asset class (for example property) is over 40% of net worth, or one stock is over 15% of listed equity | Signal | "Real estate is 59% of your net worth. Hard to sell quickly" |
 | P5 | **Fund overlap** (later) | Two equity funds share more than 50% of their top holdings | Signal | Needs monthly portfolio disclosures |
 | P6 | **Idle low yield** (later) | Savings or FD yield below recent inflation | `balance × (benchmark − yield)` | Needs a benchmark rate source |
+
+**As built (slice F):** Return by category ranks by **XIRR** by default (switch: XIRR, Return %, Gain), with #1, #2 numbers, categories with no annual return listed as "Not ranked", Gain never numbered, and a note when no category has enough history and Return % ranks instead. The **Spread within categories** card covers **listed stocks only** for now (largest stock and top five against the 15% and 60% marks, rupees to trim, flagged only with six or more stocks because with fewer the shares are large by construction); spread across fund categories arrives with fund data in slice G. No new database table.
+
+**Phase 2 update:** P1 is now the fund rating and peer list in 6.8 A and B, P3 gains the switch card in 6.8 C, and P4 is extended by the Spread triggers in 6.8 D.
 
 **On P1 peers:** the list uses the same AMFI category, shows 3-year return and the date the data is from, and never ranks "best". The tax cost of switching is shown first.
 
@@ -326,6 +345,43 @@ Score out of 20: **up to 10 Conservative, 11 to 15 Balanced, 16 and above Aggres
 
 ---
 
+### 6.8 Fund ratings, peers, mix switch and spread (phase 2, decided 2026-12-04)
+
+**Slices:** **F** category ranking by XIRR and the Spread card (no new data); **G** fund data, ratings, the Funds segment and peer lists; **H** the Mix and Spread ideas. Mock: `mockup/analyser.html` (Performance, Funds, Ideas).
+
+**A. Fund rating (rule P1 becomes this).**
+- Group: the AMFI category from the scheme's NAV listing (for example "Equity Scheme - Mid Cap Fund"), **Direct Growth schemes only**, as the comparison set.
+- Measure: the fund's own **3-year annualised return** from its NAV history (not the user's timing). A fund under 3 years old uses 1 year; under 1 year is **Too new**.
+- Rating by rank among peers: **top 25% Excellent, next 25% Good, next 25% Average, bottom 25% Poor.** Fewer than 8 peers: **Not enough peers**.
+- A Regular-plan holding is rated against the category's Direct funds (same AMFI category) and flagged "Regular plan". The Direct-versus-Regular saving idea (P2) is unchanged.
+- Every card shows 1Y, 3Y and 5Y, the median for the category and the date of the data.
+
+**B. Peers when the rating is Average or Poor.**
+- Up to 3 funds in the same category, Direct Growth, with a higher 3-year return **and** at least 3 years of history, sorted by 3-year return. The list is a set of facts, not a ranking of "best" funds; no pick is highlighted.
+- Each shows 1Y, 3Y, 5Y and the **tax to switch**: the real engine's tax change for a simulated full sale of the user's fund today (`taxChangeIfSold`), so the exemption left and losses are counted. Rebuying resets the cost price; the sheet says to check with a tax professional.
+- Wording: "Past returns do not guarantee future returns." Educational, not advice (6.6).
+
+**C. Switch category when the mix is off the reference (idea kind "Mix").**
+- Trigger: Equity, Debt, Gold or Crypto is **10 or more points** from the reference for the user's profile and chosen buckets (6.4).
+- Amount to move: the smaller of the total over-weight points and the total under-weight points, times the investments counted in the mix.
+- The card says the direction ("Debt is 18 pts above, Equity is 14 pts below your Balanced reference"), first suggests **pointing new money at the under-weight category** (no selling, no tax), then lists the holdings in the over-weight category **cheapest to trim first**: at a loss first, then lowest tax; holdings that cannot be trimmed (PPF, locked in) or that cost a penalty (FD) say so.
+- It names categories, not products. Fund comparisons are on the Funds segment.
+
+**D. Diversify within a category (idea kind "Spread").** Five triggers, none needing paid data:
+
+| Trigger | Condition | Output |
+|---|---|---|
+| One stock dominates | One stock above **15%** of listed stocks | "RELIANCE is 59% of your listed stocks"; amount to trim to reach 15% and the tax on that trim |
+| Top-heavy stocks | Top 5 stocks above **60%** of listed stocks | Signal with the share |
+| Same-category funds | **2 or more** equity funds in one AMFI category | "You hold 2 Flexi Cap Funds: likely overlap". Exact overlap needs each fund's monthly portfolio file, so the wording says "likely" |
+| One risky fund type | Small cap or sectoral and thematic funds above **40%** of equity funds | Signal with the share |
+| One debt issuer | A single issuer above **40%** of debt | Signal with the share (bonds and FDs by issuer) |
+
+**E. Data and refresh.** Fund history comes from the free mfapi.in service already used for the benchmark. It is fetched and kept in our database **only for the AMFI categories the user holds**, refreshed by the daily job and by an "Update fund data" button (minimum 5 minutes between runs), with a small number of calls at a time and a time limit per run so a first fill may take a few days. If the data cannot be fetched, ratings show **Data not available**; nothing is guessed. Tables in 7.3.
+
+**F. Not in this phase:** true stock-level overlap between funds (needs portfolio disclosures), expense-ratio savings in rupees (needs expense ratios), and ratings for gold and international funds where the AMFI category is too thin (they show Not enough peers).
+
+
 ## 7. Data and calculations
 
 ### 7.1 Price and NAV data (decision: free sources, Kite only for connected users)
@@ -368,6 +424,8 @@ All rounding and display follow `PRD.md` section 5.3 (calculate in full precisio
 |---|---|
 | `prices` | isin or scheme code, date, price, source |
 | `fund_meta` | scheme code, category, plan type (Direct or Regular), expense ratio, benchmark |
+| `fund_info` (phase 2) | scheme code, ISIN, name, AMFI category, plan (Direct or Regular), option (Growth or IDCW), updated |
+| `fund_returns` (phase 2) | scheme code, as-of date, 1Y, 3Y and 5Y annualised return, first NAV date; only categories the user holds |
 | `manual_values` | assetId, value, asOf (history, not overwritten) |
 | `user_profile` additions (in `user_settings`) | riskProfile, targetEquity, targetDebt, targetGold, targetCrypto |
 | `insights` | userId, ruleId, key (for example holding or lot), status (new, snoozed, dismissed, done), snoozedUntil, estimatedImpact, shownAt |
@@ -443,6 +501,8 @@ Built on the existing tokens in `src/app/globals.css` and `PRD.md` section 6.8. 
 | Free data feeds change or break | Gaps | Cache last good price; monitoring alert; vendor option kept open |
 | XIRR not meaningful for short histories | Misleading large numbers | Show "—" under 3 months of history and label short periods |
 | Users act on a T1 harvest and get a surprise cost | Complaints | Costs listed in the plan sheet; the estimate says "future tax saved", not "profit" |
+| mfapi.in is slow, rate-limited or changes (phase 2) | Ratings and peers missing | Cache in our database, small number of calls at a time, time limit per run, "Data not available" instead of a guess; alternative free feed kept open |
+| Ratings or peer lists read as a recommendation (phase 2) | Regulatory | Peers are facts in the same category with no "best" label, the switch tax shown first, disclaimer always visible, covered by the optional wording review (open item 1) |
 
 ---
 
@@ -471,6 +531,10 @@ Built on the existing tokens in `src/app/globals.css` and `PRD.md` section 6.8. 
 12. Stock price licensing: official end-of-day files, close prices for own holdings (7.1).
 13. Tax rules table (section 8) checked against `taxRules.ts`; matches except the "more than N months" timing note.
 14. Risk profile: **five-question questionnaire** (6.4), not a simple pick.
+15. Category ranking uses **XIRR** (5.3.1), with Return % and ₹ Gain as views; ₹ Gain never ranks.
+16. Fund rating: rank of 3-year return among Direct Growth funds in the same AMFI category, quartiles to Excellent, Good, Average, Poor (6.8). "Stale" in the request was read as Average.
+17. Peer and fund data: free mfapi.in, kept in our database for the categories the user holds (6.8 E).
+18. Phase 2 is built in slices F (ranking and Spread card), G (fund data, ratings, peers), H (Mix and Spread ideas), after PRD and mock review.
 
 **Open**
 1. **Wording review:** optional one-off professional review before charging (6.6).

@@ -8,12 +8,13 @@ import { formatDate, formatINRCompact, formatINRWhole, formatPercent, gainClass 
 import type { Allocation, Bucket, Profile } from "./allocation";
 import { BUCKETS, PROFILES } from "./allocation";
 import { BENCHMARKS, type Benchmark, type BenchmarkResult } from "./benchmarks";
-import type { CategoryRow, Concentration, Contributor } from "./performance";
+import { rankCategories, type CategoryRow, type Concentration, type Contributor, type Measure } from "./performance";
+import { STOCK_LIMIT, TOP5_LIMIT, type StockSpread } from "./spread";
 
-export type Metric = "return" | "xirr" | "gain";
+export type Metric = Measure;
 export const METRICS: { id: Metric; label: string }[] = [
-  { id: "return", label: "Return %" },
   { id: "xirr", label: "XIRR" },
+  { id: "return", label: "Return %" },
   { id: "gain", label: "Gain" },
 ];
 
@@ -48,6 +49,7 @@ export function PerformanceView({
   profileSet,
   profileCanBeSet,
   concentration,
+  spread,
   unvaluedCount,
 }: {
   yourXirr: number | null;
@@ -71,10 +73,13 @@ export function PerformanceView({
   profileSet: boolean;
   profileCanBeSet: boolean;
   concentration: Concentration;
+  spread: StockSpread;
   unvaluedCount: number;
 }) {
-  const key = (r: CategoryRow) => (metric === "return" ? r.returnPct : metric === "xirr" ? r.xirr : r.gain);
-  const sorted = [...rows].sort((a, b) => (key(b) ?? -Infinity) - (key(a) ?? -Infinity));
+  const ranking = rankCategories(rows, metric);
+  const shownMetric = ranking.measure;
+  const key = (r: CategoryRow) => (shownMetric === "return" ? r.returnPct : shownMetric === "xirr" ? r.xirr : r.gain);
+  const sorted = ranking.ranked;
   const max = Math.max(1, ...sorted.map((r) => Math.abs(key(r) ?? 0)));
   const cap = Math.max(1, Math.abs(yourXirr ?? 0), bench.kind === "ok" ? Math.abs(bench.xirr) : 0);
   const gap = yourXirr !== null && bench.kind === "ok" ? yourXirr - bench.xirr : null;
@@ -132,14 +137,16 @@ export function PerformanceView({
 
       <SectionCard
         title="Return by category"
-        info="Measured against the money you put in, so a big holding does not hide a weak one. Return % is the gain on what you hold now. XIRR also counts what you already sold and dividends, and weighs when each rupee went in, so it is the fairer way to compare categories. A dash means it cannot be worked out, such as real estate."
+        info="Categories are ranked by XIRR by default. Gain only rewards the biggest holding, and Return % ignores when the money went in and what you already sold, so XIRR is the fairer rank. A category with under 90 days of history, or no annual return (such as real estate), is not ranked. Return % is the gain on what you hold now."
       >
         <SegmentLinks
           label="Measure"
           className="mb-4"
           items={METRICS.map((m) => ({ href: metricHref(m.id), label: m.label, active: m.id === metric }))}
         />
-        {sorted.length === 0 ? (
+        {metric === "gain" && <p className="t-caption mb-3">Gain shows size, not skill, so categories are not ranked on it.</p>}
+        {ranking.fellBack && <p className="t-caption mb-3">No category has enough history for XIRR yet, so they are ranked by Return %.</p>}
+        {rows.length === 0 ? (
           <p className="t-caption">Nothing is valued yet.</p>
         ) : (
           <ul className="space-y-4">
@@ -148,10 +155,13 @@ export function PerformanceView({
               return (
                 <li key={r.category} className="min-w-0">
                   <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_4.5rem] items-center gap-x-3">
-                    <span className="t-label truncate">{r.category}</span>
+                    <span className="t-label truncate">
+                      {r.rank !== null && <span className="text-muted">#{r.rank} </span>}
+                      {r.category}
+                    </span>
                     <Bar value={v ?? 0} max={max} />
                     <span className={`t-body-strong num text-right ${v === null ? "text-muted" : gainClass(v)}`}>
-                      {metric === "gain" ? <Amount>{formatINRCompact(r.gain, { sign: true })}</Amount> : pct(v)}
+                      {shownMetric === "gain" ? <Amount>{formatINRCompact(r.gain, { sign: true })}</Amount> : pct(v)}
                     </span>
                   </div>
                   <p className="t-caption mt-1 [overflow-wrap:anywhere]">
@@ -161,6 +171,12 @@ export function PerformanceView({
                 </li>
               );
             })}
+            {ranking.unranked.map((r) => (
+              <li key={r.category} className="flex items-baseline justify-between gap-3">
+                <span className="t-label truncate">{r.category}</span>
+                <span className="t-caption text-right">Not ranked: no annual return can be worked out</span>
+              </li>
+            ))}
           </ul>
         )}
       </SectionCard>
@@ -239,6 +255,8 @@ export function PerformanceView({
         </div>
       </SectionCard>
 
+      <SpreadCard spread={spread} />
+
       {unvaluedCount > 0 && (
         <p className="t-caption">
           {unvaluedCount} {unvaluedCount === 1 ? "holding has" : "holdings have"} no price or value yet and {unvaluedCount === 1 ? "is" : "are"} left out of
@@ -249,6 +267,49 @@ export function PerformanceView({
         </p>
       )}
     </div>
+  );
+}
+
+function ShareBar({ label, share, mark, over }: { label: string; share: number; mark: number; over: boolean }) {
+  return (
+    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_3rem] items-center gap-x-3">
+      <span className="t-caption truncate">{label}</span>
+      <div className="relative h-3 min-w-0 rounded-full bg-surface2" role="img" aria-label={`${label}: ${Math.round(share)} percent, mark at ${mark} percent`}>
+        <div className={`h-full rounded-full ${over ? "bg-accent" : "bg-primary"}`} style={{ width: `${Math.min(100, share)}%` }} />
+        <div className="absolute -top-1 -bottom-1 w-0.5 rounded bg-ink" style={{ left: `${mark}%` }} />
+      </div>
+      <span className="t-body-strong num text-right">{Math.round(share)}%</span>
+    </div>
+  );
+}
+
+function SpreadCard({ spread }: { spread: StockSpread }) {
+  if (spread.count === 0) return null;
+  const { largest, flags } = spread;
+  return (
+    <SectionCard
+      title="Spread within categories"
+      info={`How evenly your listed stocks are spread, so one company does not decide the result. The marks are ${STOCK_LIMIT}% for one stock and ${TOP5_LIMIT}% for the top five, and they flag only with six or more stocks. Spread across mutual fund categories arrives with fund data.`}
+    >
+      <p className="t-label mb-2">Listed stocks ({spread.count})</p>
+      <div className="space-y-3">
+        <ShareBar label="Largest stock" share={largest?.share ?? 0} mark={STOCK_LIMIT} over={flags.stock} />
+        <ShareBar label="Top 5 stocks" share={spread.top5Share} mark={TOP5_LIMIT} over={flags.top5} />
+      </div>
+      {(flags.stock || flags.top5) && largest ? (
+        <p className="t-caption mt-3">
+          {flags.stock && (
+            <>
+              {largest.name} is {Math.round(largest.share)}% of your listed stocks (mark {STOCK_LIMIT}%). Bringing it to the mark means selling about{" "}
+              <Amount>{formatINRCompact(spread.trimToLimit)}</Amount>, and selling can create tax.{" "}
+            </>
+          )}
+          {flags.top5 && <>Your top five stocks are {Math.round(spread.top5Share)}% of the total.</>}
+        </p>
+      ) : (
+        <p className="t-caption mt-3">Nothing is bunched up.</p>
+      )}
+    </SectionCard>
   );
 }
 

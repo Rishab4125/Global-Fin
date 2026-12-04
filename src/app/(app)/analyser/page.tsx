@@ -24,6 +24,7 @@ import { loadIdeaStatuses } from "@/features/analyser/load";
 import { categoryRows, concentration, contributors } from "@/features/analyser/performance";
 import { PerformanceView, type Metric } from "@/features/analyser/PerformanceView";
 import { buildPositions } from "@/features/analyser/positions";
+import { stockSpread } from "@/features/analyser/spread";
 import { applyStatuses } from "@/features/analyser/status";
 import { fyTax, simulatedSales, taxChangeIfSold, topTaxEvents, type TaxEventKind } from "@/features/analyser/tax";
 import { loadPortfolio } from "@/features/portfolio/data";
@@ -71,7 +72,7 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
     const { past, finalValue } = portfolioFlows(pf.assets, pf.lots, pf.saleEvents, pf.actions, valueNow, heldIds, today);
     const benchmark = benchmarkById(query.bm);
     const series = await loadBenchmarkSeries(benchmark.code);
-    const metric: Metric = query.cm === "xirr" ? "xirr" : query.cm === "gain" ? "gain" : "return";
+    const metric: Metric = query.cm === "return" ? "return" : query.cm === "gain" ? "gain" : "xirr";
     // The saved profile is the default; ?profile= only previews another one.
     const buckets = risk.kind === "saved" ? risk.saved.buckets : [...BUCKETS];
     const ownProfile = risk.kind === "saved" ? risk.saved.profile : DEFAULT_PROFILE;
@@ -91,7 +92,7 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
         benchmark={benchmark}
         rows={categoryRows(positions, pf.assets, pf.lots, pf.saleEvents, pf.actions, today)}
         metric={metric}
-        metricHref={(m) => link({ cm: m === "return" ? undefined : m })}
+        metricHref={(m) => link({ cm: m === "xirr" ? undefined : m })}
         top={contrib.top}
         bottom={contrib.bottom}
         allocation={buildAllocation(positions, profile, buckets)}
@@ -102,6 +103,7 @@ export default async function AnalyserPage({ searchParams }: { searchParams: Pro
         profileSet={risk.kind === "saved" && risk.saved.method === "questionnaire"}
         profileCanBeSet={risk.kind !== "unavailable"}
         concentration={concentration(positions)}
+        spread={stockSpread(positions)}
         unvaluedCount={positions.filter((p) => p.value === null).length}
       />
     );
